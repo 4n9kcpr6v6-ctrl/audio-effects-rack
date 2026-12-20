@@ -1,0 +1,18 @@
+I want to build an audio plugin UI for a stereo tape delay.
+The vibe is vintage hardware rack with warm amber meters.
+
+Before writing any code, 
+ask me clarifying questions about the controls, 
+layout dimensions, parameter ranges, and tech stack, 
+then write a complete spec.md file.
+
+
+
+Hold off on writing application code. Read spec.md and write a detailed, phased implementation plan to plan.md using the frontend-design skill.
+
+Include:
+- File and folder structure
+- UI components to build first (e.g., rotary knobs, switches, meters)
+- State management and interaction details (e.g., 60fps drag updates, parameter scaling)
+- Step-by-step build phases so I can review and test each milestone
+
