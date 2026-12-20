@@ -23,12 +23,12 @@ audio01/
 - **Test:** parameters, the shared-code test across three pages, every input method, switching between all three effects, and screenshots at 700, 1000 and 2000 px wide.
 - **Your review:** the name, the layout, the spring window and the selector.
 
-### Phase 2: The springs' sound
+### Phase 2: The springs' sound (complete)
 - **Build:** `renderSpring`, `reverbSettings` and `createReverbAudio`, with every control connected.
 - **Test:** decay time, echo spacing, sweep, stereo difference, worst-case level, and clicks with live sound.
 - **Your review:** DRUMS and GUITAR show springs best. Expect a round or two of adjustment by ear; this is the hardest of the three sounds to get right.
 
-### Phase 3: Moving springs and acceptance
+### Phase 3: Moving springs and acceptance (next)
 - **Build:** springs that shake with the reverb, the bulb, power off and reduced motion.
 - **Test:** GUITAR shakes the left spring more and KEYS the right; both settle after STOP; 60 fps while dragging. Then section 8 of the spec and the other pages' earlier checks, in Chrome.
 - **Your review:** the movement, and the finished unit.

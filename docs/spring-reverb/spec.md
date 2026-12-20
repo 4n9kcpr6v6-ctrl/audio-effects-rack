@@ -1,6 +1,6 @@
 # Stereo Spring Reverb: Specification
 
-Status: approved; phase 1 complete, phase 2 in progress. Working product name: **LONG COIL**.
+Status: approved; phases 1 and 2 complete; phase 3 not started. Working product name: **LONG COIL**.
 
 ## 1. Overview
 
@@ -93,8 +93,8 @@ The same two meters as the delay, measuring the sound after OUT and before the l
 | Part | Responsibility |
 |---|---|
 | `PARAMS` | The table in section 2 |
-| `reverbSettings` | Turns knob values into gains, times and filter frequencies |
-| `renderSpring` | Generates the sound a spring makes when struck once, for each tank |
+| `reverbSettings` | Turns knob values into gains and filter frequencies |
+| `prepareTank`, `renderSpring` | Generate the sound of the springs struck once: slowly for each tank, then quickly for each DECAY and DRIP |
 | `createReverbAudio` | The effect: one input, one output, and the reverb alone for the springs |
 | `createSprings` | Draws the spring window; accepts an amount of movement for each side |
 
@@ -141,7 +141,7 @@ The springs are a recording made in code: the page works out the sound of a spri
 | OUT | Final level |
 
 - Each side has its own spring. The right one is 8% longer, so the two tails differ. A quarter of each side also feeds the other, so a sound on one side still spreads.
-- DECAY, TANK and DRIP need a new spring sound. While a knob is moving it is renewed at most 10 times a second, fading from old to new over 50 ms. The other controls follow the delay's smoothing rules.
+- DECAY, TANK and DRIP need a new spring sound. While a knob is moving it is renewed at most every 400 ms, starting at once. New notes go to the new sound within 50 ms, and the old one rings out by itself, so the reverb never drops out. The other controls follow the delay's smoothing rules.
 - The limiter keeps the sound below -1 dBFS at any setting.
 
 ### Switching effects

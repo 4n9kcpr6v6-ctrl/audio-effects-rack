@@ -794,6 +794,156 @@ const Core = (() => {
     return { advance, fall };
   }
 
+  // ---- Reverb settings ----------------------------------------------------
+
+  const REVERB_LEVEL = gain(-8); // makes the reverb alone about as loud as the dry sound
+
+  // Turns the knob positions into the numbers the sound needs.
+  function reverbSettings(store) {
+    const blend = store.get('mix') / 100 * Math.PI / 2;
+    const strike = gain(-12 + 30 * store.get('dwell') / 100);
+    return {
+      strike,
+      ease: REVERB_LEVEL * strike ** -0.6, // hitting harder is louder, but not by as much as it is harder
+      toneHz: 1000 * 8 ** (store.get('tone') / 100),
+      dryGain: Math.cos(blend),
+      wetGain: Math.sin(blend),
+      outputGain: gain(store.get('output')),
+    };
+  }
+
+  // ---- Spring sound -------------------------------------------------------
+
+  // spacing: seconds between echoes at low notes. top: the highest note the spring carries.
+  const TANKS = {
+    short: { spacing: 0.033, top: 5200 },
+    medium: { spacing: 0.041, top: 4600 },
+    long: { spacing: 0.056, top: 4000 },
+  };
+  const LONGEST_DECAY = 5; // seconds; shorter ones are made by fading this one faster
+
+  // Turns a spectrum into sound, in place (an inverse fast Fourier transform).
+  function spectrumToSound(re, im) {
+    const size = re.length;
+    for (let i = 1, j = 0; i < size; i++) {
+      let bit = size >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+    for (let half = 1; half < size; half *= 2) {
+      const cos = new Float64Array(half);
+      const sin = new Float64Array(half);
+      for (let k = 0; k < half; k++) {
+        cos[k] = Math.cos(Math.PI * k / half);
+        sin[k] = Math.sin(Math.PI * k / half);
+      }
+      for (let start = 0; start < size; start += half * 2) {
+        for (let k = 0; k < half; k++) {
+          const a = start + k;
+          const b = a + half;
+          const x = re[b] * cos[k] - im[b] * sin[k];
+          const y = re[b] * sin[k] + im[b] * cos[k];
+          re[b] = re[a] - x;
+          im[b] = im[a] - y;
+          re[a] += x;
+          im[a] += y;
+        }
+      }
+    }
+  }
+
+  // Adds one spring, struck once, to a spectrum. Sound runs back and forth along it, and
+  // the closer a note is to the top, the slower it travels, so every echo sweeps upwards.
+  function addSpring(re, im, sampleRate, spacing, top, level) {
+    const size = re.length;
+    for (let k = 1; k < size / 2; k++) {
+      const hz = k * sampleRate / size;
+      const height = hz / top;
+      if (height >= 0.96) break;
+      const travel = spacing / Math.sqrt(1 - height * height);
+      const phase = 2 * Math.PI * spacing * top * Math.asin(height);
+      const kept = 10 ** (-3 * travel / LONGEST_DECAY); // what is left after one echo
+      const fadeIn = Math.min(1, hz / 120);
+      const fadeOut = Math.min(1, (0.96 - height) / 0.25);
+      const x = kept * Math.cos(phase);
+      const y = -kept * Math.sin(phase);
+      // All echoes at once: z + z^2 + z^3 ... = z / (1 - z)
+      const below = (1 - x) * (1 - x) + y * y;
+      re[k] += level * fadeIn * fadeOut * (x * (1 - x) - y * y) / below;
+      im[k] += level * fadeIn * fadeOut * y / below;
+    }
+  }
+
+  // The two ingredients of one side: `boing`, the separate sweeping echoes, and `wash`,
+  // the same notes blurred together.
+  function springIngredients(sampleRate, { spacing, top }, seed) {
+    let size = 1;
+    while (size < LONGEST_DECAY * 1.05 * sampleRate) size *= 2;
+
+    const boing = new Float64Array(size);
+    const unused = new Float64Array(size);
+    addSpring(boing, unused, sampleRate, spacing, top, 1);
+    addSpring(boing, unused, sampleRate, spacing * 1.21, top * 0.94, 0.45); // a second, finer spring
+    spectrumToSound(boing, unused);
+
+    const wash = new Float64Array(size);
+    const noise = createNoise(seed);
+    const smoothing = 1 - Math.exp(-2 * Math.PI * top * 0.45 / sampleRate);
+    let a = 0;
+    let b = 0;
+    for (let i = Math.round(spacing * sampleRate); i < size; i++) {
+      const t = i / sampleRate - spacing;
+      a += (noise() - a) * smoothing;
+      b += (a - b) * smoothing;
+      wash[i] = b * (1 - Math.exp(-t / 0.03)) * 10 ** (-3 * t / LONGEST_DECAY);
+    }
+    return { boing, wash };
+  }
+
+  // Slow to make, so each tank is prepared once and then reshaped by renderSpring.
+  function prepareTank(sampleRate, tank) {
+    const { spacing, top } = TANKS[tank];
+    return {
+      sampleRate,
+      left: springIngredients(sampleRate, { spacing, top }, 11),
+      right: springIngredients(sampleRate, { spacing: spacing * 1.08, top }, 12),
+    };
+  }
+
+  // The sound of the springs struck once: { left, right }. Every result carries the same
+  // energy, so the reverb stays about as loud at any setting.
+  function renderSpring({ sampleRate, left, right }, decay, drip) {
+    const length = Math.round(Math.min(decay * 1.05, LONGEST_DECAY * 1.05) * sampleRate);
+    const faster = 10 ** (-3 * (1 / decay - 1 / LONGEST_DECAY) / sampleRate); // per sample
+    const angle = (0.08 + 0.87 * drip) * Math.PI / 2;
+    const fade = Math.round(0.05 * decay * sampleRate);
+
+    return Object.fromEntries(Object.entries({ left, right }).map(([side, { boing, wash }]) => {
+      let boingEnergy = 0;
+      let washEnergy = 0;
+      let level = 1;
+      for (let i = 0; i < length; i++) {
+        boingEnergy += (boing[i] * level) ** 2;
+        washEnergy += (wash[i] * level) ** 2;
+        level *= faster;
+      }
+      const boingGain = Math.sin(angle) / Math.sqrt(boingEnergy);
+      const washGain = Math.cos(angle) / Math.sqrt(washEnergy);
+      const sound = new Float32Array(length);
+      level = 1;
+      for (let i = 0; i < length; i++) {
+        const end = Math.min(1, (length - i) / fade);
+        sound[i] = (boing[i] * boingGain + wash[i] * washGain) * level * end;
+        level *= faster;
+      }
+      return [side, sound];
+    }));
+  }
+
   // ---- Limiter ------------------------------------------------------------
 
   // Unchanged up to 0.7, then bends smoothly and never passes -1 dBFS.
@@ -1020,7 +1170,7 @@ const Core = (() => {
 
   return {
     PARAMS, PLAYER_PARAMS, CLIP_SECONDS, renderClips, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
-    createStore, createLevelMeter, needleAngle, limitSample,
+    createStore, createLevelMeter, needleAngle, reverbSettings, TANKS, prepareTank, renderSpring, limitSample,
   };
 })();
 </script>
@@ -1157,9 +1307,144 @@ const Sound = (() => {
     param.setTargetAtTime(value, context.currentTime + LEAD, timeConstant);
   }
 
+  // ---- The reverb ---------------------------------------------------------
+
+  const RENEW_EVERY = 400;   // ms between new spring sounds while a knob moves; loading a
+                             // long one takes Chrome 10 ms, so more often drops frames
+  const MOST_SPRINGS = 6;    // older spring sounds still ringing, including the current one
+  const SPRING_FADE = 0.05;  // seconds
+
+  // The springs. A change of DECAY, TANK or DRIP needs a new spring sound: new notes go to
+  // the new one, while the old one rings out by itself.
+  function createSpringTank(context, store) {
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const output = new GainNode(context);
+    const tanks = {}; // prepared when first used
+    let ringing = []; // oldest first
+    let timer = null;
+    let renewedAt = -Infinity;
+
+    function renew() {
+      timer = null;
+      renewedAt = performance.now();
+      const name = store.get('tank');
+      const decay = store.get('decay');
+      tanks[name] ??= Core.prepareTank(context.sampleRate, name);
+      const sound = Core.renderSpring(tanks[name], decay, store.get('drip') / 100);
+      const buffer = context.createBuffer(2, sound.left.length, context.sampleRate);
+      buffer.copyToChannel(sound.left, 0);
+      buffer.copyToChannel(sound.right, 1);
+
+      const first = ringing.length === 0;
+      const feed = new GainNode(context, { gain: first ? 1 : 0 });
+      const springs = new ConvolverNode(context, { buffer, disableNormalization: true });
+      const level = new GainNode(context);
+      input.connect(feed).connect(springs).connect(level).connect(output);
+
+      const time = context.currentTime + LEAD;
+      const previous = ringing.at(-1);
+      if (previous) {
+        feed.gain.setValueAtTime(0, time);
+        feed.gain.linearRampToValueAtTime(1, time + SPRING_FADE);
+        previous.feed.gain.setValueAtTime(1, time);
+        previous.feed.gain.linearRampToValueAtTime(0, time + SPRING_FADE);
+        previous.timer = setTimeout(() => remove(previous), (previous.decay * 1.1 + 0.2) * 1000);
+      }
+      ringing.push({ feed, springs, level, decay });
+      if (ringing.length > MOST_SPRINGS) retire(ringing[0]);
+    }
+
+    function remove(spring) {
+      clearTimeout(spring.timer);
+      input.disconnect(spring.feed);
+      spring.level.disconnect();
+      ringing = ringing.filter((other) => other !== spring);
+    }
+
+    // Too many at once: fade the oldest away early.
+    function retire(spring) {
+      clearTimeout(spring.timer);
+      glide(context, spring.level.gain, 0, SPRING_FADE / 3);
+      ringing = ringing.filter((other) => other !== spring);
+      setTimeout(() => {
+        input.disconnect(spring.feed);
+        spring.level.disconnect();
+      }, 400);
+    }
+
+    renew();
+    return {
+      input,
+      output,
+      change() {
+        timer ??= setTimeout(renew, Math.max(0, renewedAt + RENEW_EVERY - performance.now()));
+      },
+      // Forget everything still ringing.
+      clear() {
+        clearTimeout(timer);
+        for (const spring of [...ringing]) remove(spring);
+        renew();
+      },
+    };
+  }
+
+  // The pattern for every effect: one input, one output, and a store to follow.
+  function createReverbAudio(context, store) {
+    const settings = Core.reverbSettings(store);
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const dry = new GainNode(context, { gain: settings.dryGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    input.connect(dry).connect(level).connect(output);
+
+    // Each side strikes its own spring, with a quarter of the other side mixed in.
+    const sides = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    const strikers = new ChannelMergerNode(context, { numberOfInputs: 2 });
+    input.connect(sides);
+    for (const [from, to, amount] of [[0, 0, 0.75], [1, 0, 0.25], [1, 1, 0.75], [0, 1, 0.25]]) {
+      const path = new GainNode(context, { gain: amount });
+      sides.connect(path, from);
+      path.connect(strikers, 0, to);
+    }
+
+    const strike = new GainNode(context, { gain: settings.strike });
+    const drive = createShaper(context, Math.tanh, 8, '2x');
+    const ease = new GainNode(context, { gain: settings.ease });
+    const tank = createSpringTank(context, store);
+    const rumble = new BiquadFilterNode(context, { type: 'highpass', frequency: 100, Q: FLAT });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const wet = new GainNode(context, { gain: settings.wetGain });
+    strikers.connect(strike).connect(drive.input);
+    drive.output.connect(ease).connect(tank.input);
+    tank.output.connect(rumble).connect(tone).connect(wet).connect(level);
+
+    store.subscribe((id) => {
+      if (id === 'power') {
+        const on = store.get('power');
+        if (on) tank.clear(); // so an old tail does not return
+        glide(context, output.gain, on ? 1 : 0, POWER_FADE);
+        return;
+      }
+      if (id === 'decay' || id === 'tank' || id === 'drip') {
+        tank.change();
+        return;
+      }
+      const next = Core.reverbSettings(store);
+      glide(context, strike.gain, next.strike);
+      glide(context, ease.gain, next.ease);
+      glide(context, tone.frequency, next.toneHz, FILTER_GLIDE);
+      glide(context, dry.gain, next.dryGain);
+      glide(context, wet.gain, next.wetGain);
+      glide(context, level.gain, next.outputGain);
+    });
+
+    // `springs` is the reverb alone, which is what shakes them.
+    return { input, output, springs: tone };
+  }
+
   // ---- Exports ------------------------------------------------------------
 
-  return { createPlayerAudio, createMeterTap, createLimiter };
+  return { createPlayerAudio, createMeterTap, createLimiter, createReverbAudio };
 })();
 </script>
 
@@ -1771,10 +2056,12 @@ const Sound = (() => {
 
   let meterTap = null; // exists once sound has started
   Sound.createPlayerAudio(playerStore, (context, output) => {
+    const reverb = Sound.createReverbAudio(context, store);
     const limiter = Sound.createLimiter(context);
     meterTap = Sound.createMeterTap(context);
-    output.connect(meterTap.input);
-    output.connect(limiter.input);
+    output.connect(reverb.input);
+    reverb.output.connect(meterTap.input);
+    reverb.output.connect(limiter.input);
     limiter.output.connect(context.destination);
   });
 

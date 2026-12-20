@@ -42,3 +42,92 @@ test('DECAY: taper, ticks, readout and typing in seconds', () => {
   assert.equal(parse(p, '3 ms'), null);
   assert.equal(stepBy(p, 4.9, 10), 5);
 });
+
+// ---- Reverb settings ----
+
+const settingsFor = (changes = {}) => {
+  const store = Core.createStore(PARAMS);
+  for (const [id, value] of Object.entries(changes)) store.set(id, value);
+  return Core.reverbSettings(store);
+};
+
+test('reverb settings follow the knobs', () => {
+  const d = settingsFor();
+  near(d.dryGain ** 2 + d.wetGain ** 2, 1, 1e-12, 'equal power');
+  near(settingsFor({ mix: 0 }).wetGain, 0, 1e-12);
+  near(settingsFor({ mix: 100 }).dryGain, 0, 1e-12);
+  near(settingsFor({ tone: 0 }).toneHz, 1000, 1e-6);
+  near(settingsFor({ tone: 100 }).toneHz, 8000, 1e-6);
+  const loudness = (dwell) => settingsFor({ dwell }).strike * settingsFor({ dwell }).ease;
+  assert.ok(loudness(0) < loudness(50) && loudness(50) < loudness(100));
+});
+
+// ---- Spring sound ----
+
+const RATE = 48000;
+const tanks = Object.fromEntries(Object.keys(Core.TANKS).map((name) =>
+  [name, Core.prepareTank(RATE, name)]));
+const energy = (a) => a.reduce((sum, x) => sum + x * x, 0);
+
+// Time to fade by 60 dB, from the slope between -5 and -25 dB.
+function fadeTime(sound) {
+  let left = energy(sound);
+  const total = left;
+  let start = null;
+  for (let i = 0; i < sound.length; i++) {
+    left -= sound[i] ** 2;
+    if (start === null && left < total * 10 ** -0.5) start = i;
+    if (left < total * 10 ** -2.5) return (i - start) / RATE * 3;
+  }
+  return Infinity;
+}
+
+// When one note of the first echo arrives, in seconds.
+function arrival(sound, hz, until) {
+  const w = 2 * Math.PI * hz / RATE;
+  const a = Math.sin(w) / 6;
+  let [x1, x2, y1, y2, level, highest, at] = [0, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < until * RATE; i++) {
+    const y = (a * (sound[i] - x2) + 2 * Math.cos(w) * y1 - (1 - a) * y2) / (1 + a);
+    [x1, x2, y1, y2] = [sound[i], x1, y, y1];
+    level += (Math.abs(y) - level) * 0.01;
+    if (level > highest) [highest, at] = [level, i / RATE];
+  }
+  return at;
+}
+
+test('springs fade by 60 dB in the DECAY time', () => {
+  for (const [name, tank] of Object.entries(tanks)) {
+    for (const decay of [0.5, 2, 5]) {
+      for (const drip of [0, 0.5, 1]) {
+        const { left, right } = Core.renderSpring(tank, decay, drip);
+        near(fadeTime(left) / decay, 1, 0.1, `${name} ${decay} s left`);
+        near(fadeTime(right) / decay, 1, 0.1, `${name} ${decay} s right`);
+      }
+    }
+  }
+});
+
+test('echoes arrive at the tank spacing and sweep upwards', () => {
+  for (const [name, { spacing }] of Object.entries(Core.TANKS)) {
+    const { left } = Core.renderSpring(tanks[name], 2, 1);
+    const low = arrival(left, 500, spacing * 1.9);
+    const high = arrival(left, 3000, spacing * 1.9);
+    near(low, spacing, 0.005, name);
+    assert.ok(high > low + 0.005, `${name}: ${low} then ${high}`);
+    const early = left.slice(0, Math.round(spacing * 0.8 * RATE));
+    assert.ok(energy(early) < 1e-4, `${name}: silent before the first echo`);
+  }
+});
+
+test('springs carry the same energy at any setting, and differ left to right', () => {
+  for (const tank of Object.values(tanks)) {
+    for (const [decay, drip] of [[0.5, 0], [2, 0.5], [5, 1]]) {
+      const { left, right } = Core.renderSpring(tank, decay, drip);
+      near(energy(left), 1, 0.35);
+      near(energy(right), 1, 0.35);
+      const alike = left.reduce((sum, x, i) => sum + x * right[i], 0);
+      assert.ok(Math.abs(alike) < 0.3, `sides alike: ${alike}`);
+    }
+  }
+});
