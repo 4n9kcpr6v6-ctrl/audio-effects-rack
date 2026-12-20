@@ -2,7 +2,7 @@
 
 Shared rules are in the root `CLAUDE.md`. These apply only to the tape delay, `index.html`.
 
-- Phases 1-9 of `plan.md` are complete. Phase 10 awaits the user's review.
+- All phases of `plan.md` are complete.
 - `delaySettings` turns knob values into numbers for the sound; `createDelayAudio` applies them.
 - The meters are the one bold element.
 - FEEDBACK stops at 95% but uses the same 0-100 dial as the other percent knobs, so its ticks line up.

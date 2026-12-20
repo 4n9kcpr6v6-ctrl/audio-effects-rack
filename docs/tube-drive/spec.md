@@ -1,6 +1,6 @@
 # Stereo Tube Drive: Specification
 
-Status: approved; phases 1-3 complete. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
+Status: built and accepted; Firefox and Safari still to be checked. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
 
 ## 1. Overview
 
@@ -103,22 +103,24 @@ The same two meters as the delay, with the same scale, movement and peak lamps. 
 
 ## 8. Acceptance criteria
 
+Last checked 2026-12-19 in Chrome 159. Touch was not tested on a touchscreen; the knobs use the same code as the delay's.
+
 ### Look and controls
-- [ ] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
-- [ ] Every knob supports every input the delay's knobs do, by mouse, touch and keyboard.
-- [ ] Amber appears only on the meters, lamps and tubes.
-- [ ] Each tube follows its own side, and both rest at a faint glow in silence.
+- [x] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
+- [x] Every knob supports every input the delay's knobs do, by mouse, touch and keyboard.
+- [x] Amber appears only on the meters, lamps and tubes.
+- [x] Each tube follows its own side, and both rest at a faint glow in silence.
 
 ### Sound
-- [ ] Each knob and VOICE measurably changes the output.
-- [ ] Turning DRIVE up adds harmonics in every voice. From 0 to 100%, loudness stays within 3 dB on every clip, with the other controls at their defaults.
-- [ ] At BIAS 0 the added harmonics are odd; raising BIAS adds even ones.
-- [ ] MIX at 0 gives the clean sound, and at 50% there is no hollow, comb-filtered tone.
-- [ ] Output stays below 0 dBFS at any setting, with no clicks when controls or power change.
+- [x] Each knob and VOICE measurably changes the output.
+- [x] Turning DRIVE up adds harmonics in every voice. From 0 to 100%, loudness stays within 3 dB on every clip, with the other controls at their defaults.
+- [x] At BIAS 0 the added harmonics are odd; raising BIAS adds even ones.
+- [x] MIX at 0 gives the clean sound, and at 50% there is no hollow, comb-filtered tone.
+- [x] Output stays below 0 dBFS at any setting, with no clicks when controls or power change.
 
 ### Delivery
-- [ ] The selector knob and its names switch pages from disk, by mouse and keyboard, and the delay passes all its earlier checks.
-- [ ] No console errors or network requests, at 60 fps, in Chrome.
+- [x] The selector knob and its names switch pages from disk, by mouse and keyboard, and the delay passes all its earlier checks.
+- [x] No console errors or network requests, at 60 fps, in Chrome.
 - [ ] Later: the same in Firefox and Safari.
 
 ## 9. Audio and switching

@@ -36,7 +36,7 @@ Moved ahead of the tubes, and changed from two keys to a knob, at the user's req
 - **Test:** switching by knob, name, keyboard and the Back button, from disk, and the delay's earlier checks.
 - **Your review:** the look and feel of the knob.
 
-### Phase 4: Glowing tubes and acceptance
+### Phase 4: Glowing tubes and acceptance (complete)
 - **Build:** tube glow that follows each side, warm-up, power off and reduced motion.
 - **Test:** GUITAR lights the left tube more and KEYS the right; both rest in silence; 60 fps while dragging.
 - Then the full checklist: section 8 of the spec, plus all the delay's earlier checks, in Chrome. Firefox and Safari follow later.

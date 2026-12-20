@@ -180,7 +180,7 @@ Defined in section 9 of `spec.md`. The design is approved. The rack shows one ef
 - **Done when:** every control is audible and the measurements match the spec.
 - **Your review:** play each clip and turn every knob. Expect a round of adjustment by ear.
 
-### Phase 10: Final meters and acceptance (built, awaiting review)
+### Phase 10: Final meters and acceptance (complete)
 - **Build:** merge section 9 into the rest of the spec. The meters already follow the delay's real output; that was done early, in Phases 8 and 9.
 - **Test:** the section 9 checklist, plus the section 8 checks that still apply, in all three browsers.
 - **Your review:** the finished demo.
