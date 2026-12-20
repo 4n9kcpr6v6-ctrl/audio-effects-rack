@@ -18,6 +18,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 ## Commands
 - Run: `open index.html` (no dev server, no build step)
 - Test: `node --test tests/*.test.mjs`
+- Hosting: Vercel publishes `main` on every push. `vercel.json` copies only the effect pages, so notes and docs stay private. Add each new page to its `buildCommand`.
 
 ## Workflow
 - **Always use the `frontend-design` skill when adding or modifying UI elements.** If it is unavailable, say so before continuing. Where its advice conflicts with the spec, the spec wins.
