@@ -767,6 +767,67 @@ const Core = (() => {
     return { advance, fall };
   }
 
+  // ---- Drive settings -----------------------------------------------------
+
+  // A straight line that bends into a flat top at 1. Higher sharpness bends later and harder.
+  const bend = (x, sharpness) => x / (1 + Math.abs(x) ** sharpness) ** (1 / sharpness);
+
+  // Every curve leaves quiet sound alone and flattens loud sound.
+  //   trim: how hard this voice is pushed    bias: the offset at 100% BIAS
+  const VOICES = {
+    warm: { trim: 0.5, bias: 1.1, curve: Math.tanh },
+    crunch: { trim: 1.5, bias: 0.8, curve: (x) => Math.tanh(1.6 * bend(x, 3)) / 1.6 }, // two stages
+    fuzz: { trim: 10, bias: 0.9, curve: (x) => bend(x, 8) },
+  };
+
+  const shapeSample = (voice, x) => VOICES[voice].curve(x);
+
+  // How much louder a voice makes a typical note, found by sending fading sine waves
+  // through it. Dividing by this keeps the loudness steady as the drive goes up.
+  function voiceLoudness(voice, driveGain, offset) {
+    const steps = 32;
+    let before = 0;
+    let after = 0;
+    for (let db = -16; db >= -49; db -= 3) {
+      const size = gain(db);
+      let sum = 0;
+      let squares = 0;
+      for (let i = 0; i < steps; i++) {
+        const x = size * Math.sin(2 * Math.PI * (i + 0.5) / steps);
+        const y = shapeSample(voice, x * driveGain * VOICES[voice].trim + offset);
+        before += x * x;
+        sum += y;
+        squares += y * y;
+      }
+      after += squares - sum * sum / steps; // without the constant part
+    }
+    return Math.sqrt(after / before);
+  }
+
+  // Turns the knob positions into the numbers the sound needs.
+  function driveSettings(store) {
+    const driveGain = gain(36 * store.get('drive') / 100);
+    const bias = (store.get('bias') / 100) ** 1.5;
+    const mix = store.get('mix') / 100;
+    const offsets = {};
+    const levels = {};
+    for (const voice of Object.keys(VOICES)) {
+      offsets[voice] = VOICES[voice].bias * bias;
+      levels[voice] = voice === store.get('voice')
+        ? 1 / voiceLoudness(voice, driveGain, offsets[voice]) : 0;
+    }
+    return {
+      driveGain,
+      offsets,
+      levels,
+      lowcutHz: store.get('lowcut'),
+      toneHz: 1200 * 15 ** (store.get('tone') / 100),
+      cleanGain: 1 - mix,
+      drivenGain: mix,
+      outputGain: gain(store.get('output')),
+    };
+  }
+
   // ---- Limiter ------------------------------------------------------------
 
   // Unchanged up to 0.7, then bends smoothly and never passes -1 dBFS.
@@ -993,7 +1054,7 @@ const Core = (() => {
 
   return {
     PARAMS, PLAYER_PARAMS, CLIP_SECONDS, renderClips, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
-    createStore, createLevelMeter, needleAngle, limitSample,
+    createStore, createLevelMeter, needleAngle, VOICES, shapeSample, driveSettings, limitSample,
   };
 })();
 </script>
@@ -1102,13 +1163,14 @@ const Sound = (() => {
 
   // ---- Shaping curves -----------------------------------------------------
 
-  // Applies shape(x) to the signal, for x from -reach to reach.
-  function createShaper(context, shape, reach) {
+  // Applies shape(x) to the signal, for x from -reach to reach. Oversampling reduces harsh
+  // digital overtones but can delay the sound slightly.
+  function createShaper(context, shape, reach, oversample = 'none') {
     const points = 8193;
     const curve = Float32Array.from({ length: points }, (_, i) =>
       shape((i / (points - 1) * 2 - 1) * reach));
     const input = new GainNode(context, { gain: 1 / reach }); // the curve spans -1 to 1
-    const output = new WaveShaperNode(context, { curve });
+    const output = new WaveShaperNode(context, { curve, oversample });
     input.connect(output);
     return { input, output };
   }
@@ -1116,9 +1178,103 @@ const Sound = (() => {
   // Protects ears and speakers. Comes after the meters, so they show the true level.
   const createLimiter = (context) => createShaper(context, Core.limitSample, 32);
 
+  // ---- Smooth changes -----------------------------------------------------
+
+  // Time constants in seconds. A change is about 95% done after three of them.
+  const SMOOTH = 0.007;      // levels: quick, but without clicks
+  const FILTER_GLIDE = 0.03; // filters need longer, or Firefox ticks on a big jump
+  const POWER_FADE = 0.004;  // with LEAD, silent within 50 ms
+  const LEAD = 0.02;         // Firefox applies changes late; starting in the past would click
+  const FLAT = -3.01;        // filter Q in dB for no bump at the corner, so echoes cannot build up
+
+  function glide(context, param, value, timeConstant = SMOOTH) {
+    param.setTargetAtTime(value, context.currentTime + LEAD, timeConstant);
+  }
+
+  // ---- The drive ----------------------------------------------------------
+
+  const DRIVE_FAST = 0.004; // seconds, as for SMOOTH
+  const DRIVE_SLOW = 0.03;
+
+  // One voice: the signal and a constant bias go through the same curve, then the bias
+  // alone is taken away again, so changing it never thumps.
+  function createVoice(context, voice, settings) {
+    const shape = (x) => Core.shapeSample(voice, x);
+    const tube = createShaper(context, shape, 8, '4x');
+    const still = createShaper(context, shape, 8, '4x');
+    const trim = new GainNode(context, { gain: Core.VOICES[voice].trim });
+    const bias = new ConstantSourceNode(context, { offset: settings.offsets[voice] });
+    const cancel = new GainNode(context, { gain: -1 });
+    const level = new GainNode(context, { gain: settings.levels[voice] });
+    trim.connect(tube.input);
+    bias.connect(tube.input);
+    bias.connect(still.input);
+    still.output.connect(cancel).connect(level);
+    tube.output.connect(level);
+    bias.start();
+    return {
+      input: trim,
+      output: level,
+      update(next, levelTime) {
+        glide(context, bias.offset, next.offsets[voice]);
+        glide(context, level.gain, next.levels[voice], levelTime);
+      },
+    };
+  }
+
+  // The pattern for every effect: one input, one output, and a store to follow.
+  function createDriveAudio(context, store) {
+    const settings = Core.driveSettings(store);
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const lowcut = new BiquadFilterNode(context, { type: 'highpass', frequency: settings.lowcutHz, Q: FLAT });
+    const drive = new GainNode(context, { gain: settings.driveGain });
+    const steady = new BiquadFilterNode(context, { type: 'highpass', frequency: 15, Q: FLAT });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const driven = new GainNode(context, { gain: settings.drivenGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+
+    // All voices run at once and VOICE fades between them.
+    const voices = Object.keys(Core.VOICES).map((name) => createVoice(context, name, settings));
+    input.connect(lowcut).connect(drive);
+    for (const voice of voices) {
+      drive.connect(voice.input);
+      voice.output.connect(steady);
+    }
+    steady.connect(tone).connect(driven).connect(level).connect(output);
+
+    // The clean path goes through the same oversampling, with a straight line for a curve,
+    // so both paths arrive together.
+    const straight = createShaper(context, (x) => x, 4, '4x');
+    const clean = new GainNode(context, { gain: settings.cleanGain });
+    input.connect(straight.input);
+    straight.output.connect(clean).connect(level);
+
+    let driveGain = settings.driveGain;
+    store.subscribe((id) => {
+      if (id === 'power') {
+        glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
+        return;
+      }
+      const next = Core.driveSettings(store);
+      glide(context, lowcut.frequency, next.lowcutHz, FILTER_GLIDE);
+      // Whichever change makes the sound quieter goes first, so a big jump never bursts.
+      const rising = next.driveGain > driveGain;
+      driveGain = next.driveGain;
+      glide(context, drive.gain, next.driveGain, rising ? DRIVE_SLOW : DRIVE_FAST);
+      glide(context, tone.frequency, next.toneHz, FILTER_GLIDE);
+      glide(context, driven.gain, next.drivenGain);
+      glide(context, clean.gain, next.cleanGain);
+      glide(context, level.gain, next.outputGain);
+      for (const voice of voices) voice.update(next, rising ? DRIVE_FAST : DRIVE_SLOW);
+    });
+
+    return { input, output };
+  }
+
   // ---- Exports ------------------------------------------------------------
 
-  return { createPlayerAudio, createMeterTap, createLimiter };
+  return { createPlayerAudio, createMeterTap, createLimiter, createDriveAudio };
 })();
 </script>
 
@@ -1649,10 +1805,12 @@ const Sound = (() => {
 
   let meterTap = null; // exists once sound has started
   Sound.createPlayerAudio(playerStore, (context, output) => {
+    const drive = Sound.createDriveAudio(context, store);
     const limiter = Sound.createLimiter(context);
     meterTap = Sound.createMeterTap(context);
-    output.connect(meterTap.input);
-    output.connect(limiter.input);
+    output.connect(drive.input);
+    drive.output.connect(meterTap.input);
+    drive.output.connect(limiter.input);
     limiter.output.connect(context.destination);
   });
 

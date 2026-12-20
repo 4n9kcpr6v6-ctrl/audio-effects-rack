@@ -1097,13 +1097,14 @@ const Sound = (() => {
 
   // ---- Shaping curves -----------------------------------------------------
 
-  // Applies shape(x) to the signal, for x from -reach to reach.
-  function createShaper(context, shape, reach) {
+  // Applies shape(x) to the signal, for x from -reach to reach. Oversampling reduces harsh
+  // digital overtones but can delay the sound slightly.
+  function createShaper(context, shape, reach, oversample = 'none') {
     const points = 8193;
     const curve = Float32Array.from({ length: points }, (_, i) =>
       shape((i / (points - 1) * 2 - 1) * reach));
     const input = new GainNode(context, { gain: 1 / reach }); // the curve spans -1 to 1
-    const output = new WaveShaperNode(context, { curve });
+    const output = new WaveShaperNode(context, { curve, oversample });
     input.connect(output);
     return { input, output };
   }
@@ -1111,12 +1112,11 @@ const Sound = (() => {
   // Protects ears and speakers. Comes after the meters, so they show the true level.
   const createLimiter = (context) => createShaper(context, Core.limitSample, 32);
 
-  // ---- The delay ----------------------------------------------------------
+  // ---- Smooth changes -----------------------------------------------------
 
   // Time constants in seconds. A change is about 95% done after three of them.
   const SMOOTH = 0.007;      // levels: quick, but without clicks
   const FILTER_GLIDE = 0.03; // filters need longer, or Firefox ticks on a big jump
-  const TAPE_GLIDE = 0.035;  // delay time: the pitch bends as it moves
   const POWER_FADE = 0.004;  // with LEAD, silent within 50 ms
   const LEAD = 0.02;         // Firefox applies changes late; starting in the past would click
   const FLAT = -3.01;        // filter Q in dB for no bump at the corner, so echoes cannot build up
@@ -1124,6 +1124,10 @@ const Sound = (() => {
   function glide(context, param, value, timeConstant = SMOOTH) {
     param.setTargetAtTime(value, context.currentTime + LEAD, timeConstant);
   }
+
+  // ---- The delay ----------------------------------------------------------
+
+  const TAPE_GLIDE = 0.035;  // delay time: the pitch bends as it moves
 
   // One side of the tape: record with saturation, wait, then play back with worn highs.
   function createTapeLine(context, settings, time, wowHz, flutterHz) {

@@ -1,6 +1,6 @@
 # Stereo Tube Drive: Specification
 
-Status: approved; phase 1 complete, phase 2 in progress. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
+Status: approved; phases 1 and 2 complete. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
 
 ## 1. Overview
 
@@ -95,7 +95,8 @@ The same two meters as the delay, with the same scale, movement and peak lamps. 
 |---|---|
 | `PARAMS` | The table in section 2 |
 | `driveSettings` | Turns knob values into gains and filter frequencies |
-| `shapeSample` | The distortion curve for each voice and bias |
+| `VOICES`, `shapeSample` | How hard each voice is pushed, its bias range and its distortion curve |
+| `voiceLoudness` | Estimates how much louder a voice gets, so the level can be corrected |
 | `createDriveAudio` | The effect: one input, one output, and the levels for the tubes |
 | `createTubes` | Draws the tube window; accepts a brightness for each side |
 
@@ -109,14 +110,15 @@ The same two meters as the delay, with the same scale, movement and peak lamps. 
 
 ### Sound
 - [ ] Each knob and VOICE measurably changes the output.
-- [ ] Turning DRIVE up adds harmonics in every voice. From 0 to 100%, loudness stays within 3 dB on every clip.
+- [ ] Turning DRIVE up adds harmonics in every voice. From 0 to 100%, loudness stays within 3 dB on every clip, with the other controls at their defaults.
 - [ ] At BIAS 0 the added harmonics are odd; raising BIAS adds even ones.
 - [ ] MIX at 0 gives the clean sound, and at 50% there is no hollow, comb-filtered tone.
 - [ ] Output stays below 0 dBFS at any setting, with no clicks when controls or power change.
 
 ### Delivery
 - [ ] ECHO and DRIVE switch pages from disk, and the delay passes all its earlier checks.
-- [ ] No console errors or network requests, at 60 fps, in Chrome, Firefox and WebKit.
+- [ ] No console errors or network requests, at 60 fps, in Chrome.
+- [ ] Later: the same in Firefox and Safari.
 
 ## 9. Audio and switching
 

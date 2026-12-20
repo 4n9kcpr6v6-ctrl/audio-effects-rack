@@ -25,7 +25,7 @@ Each page is complete in itself, so shared code exists twice. A test compares th
 - **Test:** parameter and scaling tests, the shared-code test, every input method, and screenshots at 700, 1000 and 2000 px wide.
 - **Your review:** the name, the layout and the tube window.
 
-### Phase 2: The drive
+### Phase 2: The drive (complete)
 - **Build:** `shapeSample`, `driveSettings` and `createDriveAudio`, with every control connected.
 - **Test:** harmonics, loudness across DRIVE, MIX at 50%, worst-case level, and clicks with live sound.
 - **Your review:** play every clip through each voice. Expect a round of adjustment by ear.
@@ -37,7 +37,7 @@ Each page is complete in itself, so shared code exists twice. A test compares th
 
 ### Phase 4: Effect keys and acceptance
 - **Build:** ECHO and DRIVE keys on both pages, then fixes from the full checklist.
-- **Test:** section 8 of the spec, plus all the delay's earlier checks, in three browsers.
+- **Test:** section 8 of the spec, plus all the delay's earlier checks, in Chrome. Firefox and Safari follow later.
 - **Your review:** the finished pair.
 
 ## Risks

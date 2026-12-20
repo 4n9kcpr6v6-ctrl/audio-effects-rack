@@ -1,3 +1,5 @@
+
+todo:: github 
 For Vercel to accept your commits
 - Add and verify your Gmail address at github.com/settings/emails. That's how GitHub and Vercel know the commits are yours.
 - On that same page, leave Block command line pushes that expose my email off, or GitHub may reject the upload.
@@ -33,3 +35,28 @@ Include:
 - State management and interaction details (e.g., 60fps drag updates, parameter scaling)
 - Step-by-step build phases so I can review and test each milestone
 
+ tests/tube-drive.test.mjs +4 -2
+});
+
+test('loudness stays within 3 dB across DRIVE on every cli
+p', () => {
+  const loudness = (a) => 10 * Math.log10(a.reduce((sum, x
+) => sum + x * x, 0) / a.length);
+  const energy = (a) => a.reduce((sum, x) => sum + x * x,
+0);
+  const loudness = (left, right) => 10 * Math.log10(energy
+(left) + energy(right));
+  for (const [name, clip] of Object.entries(Core.renderCli
+ps(RATE))) {
+    for (const voice of VOICE_NAMES) {
+      const levels = [0, 20, 40, 60, 80, 100].map((drive)
+=> loudness(play(clip.left, { voice, drive })));
+      const levels = [0, 20, 40, 60, 80, 100].map((drive)
+=>
+        loudness(play(clip.left, { voice, drive }), play(c
+lip.right, { voice, drive })));
+      const span = Math.max(...levels) - Math.min(...level
+s);
+      assert.ok(span <= 3, `${name}, ${voice}: ${span.toFi
+xed(1)} dB`);
+    }

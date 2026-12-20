@@ -5,7 +5,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Effect | Page | Documents | Status |
 |---|---|---|---|
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Built; final review pending |
-| Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Phase 1 complete; phase 2 in progress |
+| Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Phases 1-2 complete |
 
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
 - `docs/tape-delay/tuning.md` lists sound adjustments the user may want later.
@@ -24,7 +24,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 
 ## Constraints
 - One HTML file per effect, with inline CSS, JavaScript and SVG. Shared code is copied into each page and must stay identical, so make a shared fix in every page. No dependencies, external fonts, image files or network requests. It must work when opened from disk.
-- Support current desktop Chrome, Safari and Firefox.
+- Chrome is the focus for now: build and test there. Safari and Firefox come later, so use only standard features that both support, and keep fixes already made for them.
 - All sound is generated in code and played with Web Audio; no audio files.
 - Out of scope: plugin formats, presets, tempo sync, MIDI, saved state, phone layout.
 
