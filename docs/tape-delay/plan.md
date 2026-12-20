@@ -32,8 +32,12 @@ Reviewing the spec against the skill exposed some generic choices. All four chan
 ```
 audio01/
 ├── index.html            the whole product
-├── spec.md               what to build
-├── plan.md               how and in what order
+├── CLAUDE.md             working rules
+├── docs/
+│   └── tape-delay/
+│       ├── spec.md       what to build
+│       ├── plan.md       how and in what order
+│       └── tuning.md     sound adjustments to consider later
 ├── scratch.txt           your notes, untouched
 └── tests/
     └── core.test.mjs     logic tests, run with Node's built-in test runner
@@ -47,8 +51,9 @@ The spec calls for a single HTML file, so there is no `src/` folder, `package.js
 |---|---|
 | `<style>` | Tokens, panel, knob, switches, meter, then states (focus, power off, reduced motion) |
 | `<body>` | Panel shell with one container per zone, in tab order |
-| `<script id="core">` | `PARAMS`, scaling and formatting helpers, `createStore`, `createSimulation`. No access to the page |
-| `<script id="ui">` | `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, startup |
+| `<script id="core">` | `PARAMS`, scaling and formatting helpers, `createStore`, level meter, delay settings, clips. No access to the page |
+| `<script id="audio">` | `Sound`: the player, delay, limiter and meter tap. No access to the page |
+| `<script id="ui">` | `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, startup |
 
 The tests extract the `core` script from `index.html` and run that, so they check the shipped code rather than a copy.
 

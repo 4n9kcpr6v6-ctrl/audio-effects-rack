@@ -259,7 +259,7 @@ More effect panels are planned, so the player is a shared unit and not part of t
 - The player has its own parameters and store, separate from the delay's. It knows nothing about any particular effect.
 - Each effect is self-contained: its parameters, its 1000 x 160 px panel, and an audio part with one input and one output. The player connects its clip to that input.
 - When a second effect exists, an effect selector joins the sample keys on the player, in the reserved space. With only the delay, no selector is shown. The rack shows one effect at a time, and the selector swaps it.
-- Building other effects or the selector is out of scope for now. Whether everything stays in one HTML file is to be decided when the second effect starts.
+- Building other effects or the selector is out of scope for now. Each effect is its own HTML page. The selector is proposed in section 9 of `docs/tube-drive/spec.md`.
 
 ### Player parameters
 

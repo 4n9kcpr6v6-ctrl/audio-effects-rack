@@ -1,3 +1,20 @@
+For Vercel to accept your commits
+- Add and verify your Gmail address at github.com/settings/emails. That's how GitHub and Vercel know the commits are yours.
+- On that same page, leave Block command line pushes that expose my email off, or GitHub may reject the upload.
+
+The private address usually works with Vercel 
+too, because GitHub links it to your account. 
+But with Gmail, there's less to go wrong.
+
+Before you host it: a private repository
+ doesn't make the website private. 
+ Anyone with the live link can normally open it. Vercel would also publish the other files in the folder, including scratch.txt, spec.md and plan.md. Nothing in them is sensitive, but I can add a small settings file so that only the app goes online.
+
+
+
+
+
+
 I want to build an audio plugin UI for a stereo tape delay.
 The vibe is vintage hardware rack with warm amber meters.
 
