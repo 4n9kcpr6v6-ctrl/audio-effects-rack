@@ -131,3 +131,26 @@ test('springs carry the same energy at any setting, and differ left to right', (
     }
   }
 });
+
+// ---- Spring movement ----
+
+test('springs are still in silence, and louder reverb moves them further', () => {
+  const silence = new Float32Array(RATE / 2);
+  const at = (db) => {
+    const sound = silence.map((_, i) => 10 ** (db / 20) * Math.sin(i / 20));
+    return Core.createSpringShake().advance(sound, silence, 0, RATE);
+  };
+  assert.deepEqual(Core.createSpringShake().advance(silence, silence, 0, RATE), { left: 0, right: 0 });
+  assert.ok(at(-40).left > 0 && at(-40).left < at(-25).left && at(-25).left < at(0).left);
+  assert.equal(at(0).left, 1);
+  assert.equal(at(0).right, 0, 'each spring follows its own side');
+});
+
+test('springs settle within half a second, and reduced motion keeps them still', () => {
+  const loud = new Float32Array(RATE / 2).fill(0.3);
+  const shake = Core.createSpringShake();
+  assert.ok(shake.advance(loud, loud, 0, RATE).left > 0.9);
+  assert.ok(shake.fall(0.1).left > 0, 'not at once');
+  assert.equal(shake.fall(0.4).left, 0);
+  assert.equal(Core.createSpringShake().advance(loud, loud, 0, RATE, true).left, 0);
+});

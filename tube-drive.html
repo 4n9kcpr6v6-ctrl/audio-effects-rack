@@ -1972,9 +1972,15 @@ const Sound = (() => {
       setTimeout(() => { location.href = EFFECTS[i].page; }, SELECTOR_TURN);
     }
 
-    // Like a real selector, the knob clicks round to the next position.
-    selector.querySelector('svg').addEventListener('click', () =>
-      select((current + 1) % EFFECTS.length));
+    // The knob turns towards the cursor: to the effect nearest in direction from its center.
+    selector.querySelector('svg').addEventListener('click', (event) => {
+      const box = event.currentTarget.getBoundingClientRect();
+      const right = event.clientX - (box.left + box.width / 2);
+      const up = box.top + box.height / 2 - event.clientY;
+      const direction = Math.atan2(right, up) * 180 / Math.PI; // 0 is straight up
+      const distances = EFFECTS.map(({ angle }) => Math.abs(angle - direction));
+      select(distances.indexOf(Math.min(...distances)));
+    });
 
     // Coming back with the browser's Back button can show this page as it was left.
     addEventListener('pageshow', () => turnTo(current));

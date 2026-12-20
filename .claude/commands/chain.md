@@ -1,12 +1,12 @@
 ---
-description: Pick up the parked work on running several effects at the same time
+description: Continue the rack, the page where several effects run at the same time
 ---
 
-Read "Effects that stay on together" in `docs/later.md`, the root `CLAUDE.md`, and the current structure of each effect page.
+Read `docs/rack/spec.md`, `docs/rack/plan.md`, `docs/rack/CLAUDE.md` and the root `CLAUDE.md`.
 
 Then help the user continue this work:
-1. Briefly remind them what was parked and why the separate pages matter.
-2. Ask the open questions that affect the design, with a recommendation for each.
-3. Write the agreed design into the docs with a phased plan. Do not write application code until they approve it.
+1. Say briefly which phase is done and what comes next.
+2. If the spec is still a draft, ask for approval and write no application code until they give it.
+3. Otherwise build the next phase only, test it, and stop for review.
 
 Anything the user added after the command: $ARGUMENTS

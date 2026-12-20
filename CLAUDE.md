@@ -6,12 +6,13 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 |---|---|---|---|
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Complete |
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
-| Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Phases 1-2 complete; phase 3 (moving springs) is next |
+| Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
+| The rack, all effects together | `rack.html` (not built yet) | `docs/rack/` | Parked by the user; spec and plan drafted, not approved |
 
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
 - `docs/tape-delay/tuning.md` lists sound adjustments the user may want later.
 - Section numbers match across specs. A later effect's spec lists only what differs from the delay's.
-- `docs/later.md`: parked ideas. `/samples` picks up the sample combinations and settings work. `/chain` picks up running several effects at once.
+- `docs/later.md`: parked ideas. `/samples` picks up the sample combinations and settings work. `/chain` picks up the rack.
 - `tests/`: logic tests for each page's `core` script, and `shared.test.mjs`, which compares the shared code in every page.
 
 ## Commands
@@ -25,6 +26,8 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 - Run the tests after changing `core`. Check visual changes at 700, 1000 and 2000 px wide, with no console errors or network requests.
 
 ## Constraints
+If `docs/rack/` is approved, its spec replaces three rules below for `rack.html`: one file per effect, no saved state, and one effect per page.
+
 - One HTML file per effect, with inline CSS, JavaScript and SVG. Shared code is copied into each page and must stay identical, so make a shared fix in every page. No dependencies, external fonts, image files or network requests. It must work when opened from disk.
 - Chrome is the focus for now: build and test there. Safari and Firefox come later, so use only standard features that both support, and keep fixes already made for them.
 - All sound is generated in code and played with Web Audio; no audio files.

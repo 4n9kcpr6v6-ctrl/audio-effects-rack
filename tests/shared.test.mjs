@@ -32,7 +32,7 @@ const blocks = {
 const OWN = {
   styles: ['Tubes', 'Springs'],
   core: ['Parameters', 'Delay settings', 'Drive settings', 'Tube glow', 'Reverb settings',
-    'Spring sound', 'Exports'],
+    'Spring sound', 'Spring movement', 'Exports'],
   audio: ['The delay', 'The drive', 'The reverb', 'Exports'],
   ui: ['Tubes', 'Springs', 'Startup', 'Animation loop: the only place that draws changes'],
 };

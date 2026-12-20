@@ -1,6 +1,6 @@
 # Stereo Spring Reverb: Specification
 
-Status: approved; phases 1 and 2 complete; phase 3 not started. Working product name: **LONG COIL**.
+Status: approved; all phases complete. Working product name: **LONG COIL**.
 
 ## 1. Overview
 
@@ -96,28 +96,29 @@ The same two meters as the delay, measuring the sound after OUT and before the l
 | `reverbSettings` | Turns knob values into gains and filter frequencies |
 | `prepareTank`, `renderSpring` | Generate the sound of the springs struck once: slowly for each tank, then quickly for each DECAY and DRIP |
 | `createReverbAudio` | The effect: one input, one output, and the reverb alone for the springs |
+| `createSpringShake` | Turns the reverb's level into an amount of movement for each side |
 | `createSprings` | Draws the spring window; accepts an amount of movement for each side |
 
 ## 8. Acceptance criteria
 
 ### Look and controls
-- [ ] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
-- [ ] Every knob supports every input the delay's knobs do, by mouse and keyboard.
-- [ ] Amber appears only on the meters, lamps and the window's bulb light.
-- [ ] Each spring follows its own side, keeps moving after STOP, and is still in silence.
+- [x] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
+- [x] Every knob supports every input the delay's knobs do, by mouse and keyboard.
+- [x] Amber appears only on the meters, lamps and the window's bulb light.
+- [x] Each spring follows its own side, keeps moving after STOP, and is still in silence.
 
 ### Sound
-- [ ] Each knob and TANK measurably changes the output.
-- [ ] The tail fades by 60 dB in the DECAY time, within 20%, for every tank.
-- [ ] A sharp click comes back as separate, sweeping echoes at each tank's spacing, and DRIP makes the sweep stronger.
-- [ ] Left and right tails differ, so the reverb is wide, and it still sounds full in mono.
-- [ ] MIX at 0 gives the dry sound.
-- [ ] Output stays below 0 dBFS at any setting, with no clicks when controls or power change.
+- [x] Each knob and TANK measurably changes the output.
+- [x] The tail fades by 60 dB in the DECAY time, within 20%, for every tank.
+- [x] A sharp click comes back as separate, sweeping echoes at each tank's spacing, and DRIP makes the sweep stronger.
+- [x] Left and right tails differ, so the reverb is wide, and it still sounds full in mono.
+- [x] MIX at 0 gives the dry sound.
+- [x] Output stays below 0 dBFS at any setting, with no clicks when controls or power change.
 
 ### Delivery
-- [ ] The selector switches between all three effects from disk, by mouse and keyboard.
-- [ ] The delay and the drive pass all their earlier checks.
-- [ ] No console errors or network requests, at 60 fps, in Chrome.
+- [x] The selector switches between all three effects from disk, by mouse and keyboard.
+- [x] The delay and the drive pass all their earlier checks.
+- [x] No console errors or network requests, at 60 fps, in Chrome.
 - [ ] Later: the same in Firefox and Safari.
 
 ## 9. Audio and switching
@@ -146,4 +147,4 @@ The springs are a recording made in code: the page works out the sound of a spri
 
 ### Switching effects
 
-The selector gets a third position on every page. The names become ECHO at 70 degrees left, DRIVE at the top and SPRING at 70 degrees right. Clicking the knob still turns it to the next effect, from SPRING back to ECHO. This is the only visible change to the other two pages.
+The selector gets a third position on every page. The names become ECHO at 70 degrees left, DRIVE at the top and SPRING at 70 degrees right. Clicking the knob turns it towards the cursor, as described in the drive's spec. This is the only visible change to the other two pages.

@@ -28,7 +28,7 @@ audio01/
 - **Test:** decay time, echo spacing, sweep, stereo difference, worst-case level, and clicks with live sound.
 - **Your review:** DRUMS and GUITAR show springs best. Expect a round or two of adjustment by ear; this is the hardest of the three sounds to get right.
 
-### Phase 3: Moving springs and acceptance (next)
+### Phase 3: Moving springs and acceptance (complete)
 - **Build:** springs that shake with the reverb, the bulb, power off and reduced motion.
 - **Test:** GUITAR shakes the left spring more and KEYS the right; both settle after STOP; 60 fps while dragging. Then section 8 of the spec and the other pages' earlier checks, in Chrome.
 - **Your review:** the movement, and the finished unit.
