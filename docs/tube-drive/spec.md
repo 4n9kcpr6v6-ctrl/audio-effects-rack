@@ -148,11 +148,11 @@ Signal path: low cut, drive and voice, removal of any constant offset, tone, mix
 
 ### Switching effects
 
-A selector knob sits in the player's open space (x = 568-720), the same on both pages. It is a small "chicken-head" pointer knob, so it is not mistaken for a value knob. Its names, ECHO and DRIVE, sit at 50 degrees either side of the top, and the pointer aims at the current effect.
+A selector knob sits in the player's open space (x = 568-720), the same on every page. It is a small "chicken-head" pointer knob, so it is not mistaken for a value knob. Its names sit around it (ECHO at 70 degrees left, DRIVE at the top, SPRING at 70 degrees right), and the pointer aims at the current effect.
 
 - Clicking the knob turns it to the next effect. Clicking a name goes straight to it.
 - The knob turns for about 130 ms, then the other page opens. With reduced motion requested, it moves at once.
-- Each effect is its own page (`index.html`, `tube-drive.html`), so switching stops the sound and returns settings to their defaults.
+- Each effect is its own page (`index.html`, `tube-drive.html`, `spring-reverb.html`), so switching stops the sound and returns settings to their defaults.
 - The names are ordinary links, so they work by keyboard and from disk. The knob itself is for the mouse and touch only.
 - In tab order the names sit between the sample keys and PLAY.
 - This is the only visible change to the delay page. More effects can be added around the knob.

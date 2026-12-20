@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Coil</title>
+<style>
+/* ---- Tokens ---- */
+:root {
+  color-scheme: dark; /* dark scrollbars */
+  --room: #0D0A08;
+  --panel-hi: #33271E;
+  --panel-lo: #1C1510;
+  --ear: #15100C;
+  --ink: #E8DCC0;
+  --ink-dim: #B5A78A;
+  --knob-hi: #4A3D33;
+  --knob-lo: #120D0A;
+  --steel: #8C857A;
+  --amber: #FFB347;
+  --amber-deep: #C96F1A;
+  --amber-off: #4A2C12;
+  --meter-ink: #24140A;
+  --meter-red: #9E2A16;
+  --lettering: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+
+/* ---- Page and scaling ---- */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  background: var(--room);
+}
+
+/* Takes up the scaled size, so the page scrolls correctly around the transformed rack. */
+.stage {
+  flex: none;
+  margin: auto;
+  width: calc(1000px * var(--scale, 1));
+  height: calc(236px * var(--scale, 1));
+}
+
+/* Two units, 4 px apart: the effect (160 px) and the sample player (72 px). */
+.rack {
+  width: 1000px;
+  height: 236px;
+  transform: scale(var(--scale, 1));
+  transform-origin: 0 0;
+}
+
+/* ---- Panel ---- */
+.panel {
+  position: relative;
+  width: 1000px;
+  height: 160px;
+  background: var(--ear);
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.14), inset 0 0 0 1px rgb(232 220 192 / 0.05);
+  color: var(--ink);
+  font: 600 10px/1 var(--lettering);
+  letter-spacing: 0.08em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.faceplate {
+  position: absolute;
+  inset: 0 40px;
+  background:
+    linear-gradient(100deg, transparent 12%, rgb(232 220 192 / 0.05) 30%, transparent 48%,
+      transparent 60%, rgb(232 220 192 / 0.03) 74%, transparent 88%),
+    linear-gradient(var(--panel-hi), var(--panel-lo));
+  box-shadow:
+    inset 0 1px rgb(232 220 192 / 0.16),
+    inset 0 -1px rgb(0 0 0 / 0.6),
+    0 0 6px rgb(0 0 0 / 0.7);
+}
+
+/* Brushed grain: fine, short strokes. Long or coarse ones look like wood. */
+.faceplate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.04;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='920' height='160'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 1.7' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 3 0 0 0 -1.1'/%3E%3C/filter%3E%3Crect width='920' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+.screw {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--turn), transparent 44%, #1a1714 44% 56%, transparent 56%),
+    radial-gradient(circle at 50% 20%, #b3aca0, var(--steel) 45%, #4d4841);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 0 2px rgb(0 0 0 / 0.35);
+}
+.screw.right { left: 972px; }
+
+/* ---- Zones. Children are placed by their vertical center. ---- */
+.zone {
+  position: absolute;
+  top: 0;
+  left: calc(var(--x) * 1px);
+  width: calc(var(--w) * 1px);
+  height: 160px;
+}
+
+.label,
+.readout {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform: translateY(-50%);
+  text-align: center;
+  text-indent: 0.08em; /* balances the trailing letter-spacing */
+  white-space: nowrap;
+}
+.label { top: 28px; }
+.readout {
+  top: 132px;
+  height: 18px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.brand, .subtitle {
+  position: absolute;
+  left: 14px;
+  margin: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.brand { top: 42px; font-size: 15px; font-weight: 600; }
+.subtitle { top: 58px; font-size: 9px; color: var(--ink-dim); }
+
+/* ---- Knob. The light stays still: only the fluted edge and pointer rotate. ---- */
+.knob {
+  position: absolute;
+  left: 50%;
+  top: 80px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.knob svg {
+  position: absolute;
+  z-index: -1; /* keeps the drop shadow off the focus ring */
+  overflow: visible;
+  pointer-events: none;
+}
+.knob:focus { outline: none; }
+.knob:focus-visible,
+.readout-input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.knob-tick { stroke: var(--ink); stroke-width: 1.2; }
+.knob-flutes { fill: var(--knob-lo); stroke: #000; stroke-width: 0.5; }
+.knob-grooves { stroke: #000; stroke-opacity: 0.7; stroke-width: 1.1; fill: none; }
+.knob-pointer { fill: var(--ink); }
+.stop-hi { stop-color: var(--knob-hi); }
+.stop-lo { stop-color: var(--knob-lo); }
+.stop-ink { stop-color: var(--ink); }
+
+/* An invisible copy of the default value is centered under the knob and fixes the right
+   edge. Longer values extend to the left, so the unit never moves. */
+.readout-value {
+  display: inline-block;
+  position: relative;
+  text-indent: 0;
+  cursor: text;
+}
+.readout-value::before {
+  content: attr(data-default);
+  visibility: hidden;
+}
+.readout-value span { position: absolute; top: 0; right: 0; }
+.readout-value::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 calc(var(--extra) * -1 * (1ch + 0.03em)); /* as wide as the widest value */
+  height: 1px;
+}
+.readout:hover .readout-value::after,
+.knob:focus ~ .readout .readout-value::after { background: var(--ink-dim); }
+
+.readout-input {
+  position: absolute;
+  left: 50%;
+  top: 132px;
+  width: 54px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: none;
+  color: var(--ink);
+  caret-color: var(--ink);
+  font: 600 11px/18px var(--lettering);
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.readout-input::selection { background: var(--ink); color: var(--panel-lo); }
+[hidden] { display: none; }
+
+/* ---- Switches: a steel lever in a dark slot ---- */
+.switch-slot { fill: #000; fill-opacity: 0.75; stroke: var(--ink); stroke-opacity: 0.14; }
+.switch-lever { transition: transform 80ms ease-out; }
+.switch-grip { stroke: #000; stroke-opacity: 0.45; }
+.stop-steel { stop-color: var(--steel); }
+
+.mode svg,
+.power svg {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.mode { position: absolute; top: 50px; left: 4px; width: 53px; }
+.mode-row {
+  position: relative;
+  height: 20px;
+  padding-left: 19px;
+  border-radius: 2px;
+  color: var(--ink-dim);
+  font-size: 9px;
+  line-height: 20px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.mode-row[aria-checked="true"] { color: var(--ink); }
+
+.power {
+  position: absolute;
+  left: 11px;
+  top: 108px;
+  width: 92px;
+  height: 24px;
+  transform: translateY(-50%);
+  padding: 0 0 0 39px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mode-row:focus,
+.power:focus { outline: none; }
+.mode-row:focus-visible,
+.power:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- Light: filament bulbs warm up slowly and fade out faster ---- */
+.panel { --fade: 400ms; }
+.panel.lit { --fade: 1.2s; }
+
+/* ---- Lamps: the lit layer fades over the unlit one ---- */
+.lamp {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--amber-off);
+  box-shadow: 0 0 0 1.5px #000, 0 1px 0 1.5px rgb(232 220 192 / 0.16);
+}
+.lamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #ffe3b3, var(--amber) 45%, var(--amber-deep));
+  box-shadow: 0 0 7px 1px rgb(255 179 71 / 0.55);
+  opacity: 0;
+  transition: opacity var(--fade) ease-out;
+}
+.power .lamp { right: 6px; top: 7px; }
+.panel.lit .power .lamp::after { opacity: 1; }
+
+/* ---- Meters ---- */
+[data-meters] { isolation: isolate; } /* keeps each spill behind both meters */
+.meter {
+  position: absolute;
+  top: 30px;
+  width: 112px;
+  height: 100px;
+  border-radius: 5px;
+  background: linear-gradient(#090604, #1a120c);
+  box-shadow: 0 1px 0 rgb(232 220 192 / 0.2), 0 0 0 1px #000;
+  color: var(--ink-dim);
+  transition: color var(--fade) ease-out;
+}
+.panel.lit .meter { color: var(--meter-ink); }
+
+/* Light spilling onto the faceplate. */
+.meter::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  box-shadow: 0 2px 36px 2px rgb(255 160 60 / 0.1);
+  opacity: 0;
+  transition: opacity var(--fade) ease-out;
+}
+.panel.lit .meter::before { opacity: 1; }
+
+.meter-window {
+  position: absolute;
+  inset: 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--amber-off);
+}
+/* Drawn in the meter's own 112 x 100 coordinates. */
+.meter-window svg {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+}
+.meter-light { opacity: 0; transition: opacity var(--fade) ease-out; }
+.panel.lit .meter-light { opacity: 1; }
+.stop-amber { stop-color: var(--amber); }
+.stop-amber-deep { stop-color: var(--amber-deep); }
+
+.meter-scale { fill: none; stroke: currentColor; stroke-width: 1; }
+.meter-over {
+  fill: none;
+  stroke: var(--ink-dim);
+  transition: stroke var(--fade) ease-out;
+}
+.panel.lit .meter-over { stroke: var(--meter-red); }
+.meter text {
+  fill: currentColor;
+  font-size: 8.5px;
+  letter-spacing: 0;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Its own layer, so moving it never repaints the glow. The pivot is at (56, 88).
+   The line is drawn inside a wider box because Safari rounds thin boxes up to 2 px. */
+.meter-window .meter-needle {
+  left: 50px;
+  top: 26px;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+/* Recess shadow and a faint reflection, over everything behind the glass. */
+.meter-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(172deg, rgb(255 245 225 / 0.1), rgb(255 245 225 / 0.04) 30%, transparent 30.5%);
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.5), inset 0 0 3px rgb(0 0 0 / 0.6);
+}
+
+.meter .lamp {
+  left: 92px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  background: #2b170a;
+  box-shadow: 0 0 0 1.2px #140a04;
+}
+.meter .lamp::after {
+  background: radial-gradient(#fff6e0 30%, #ffe0a0);
+  box-shadow: 0 0 0 1.2px #140a04, 0 0 9px 4px rgb(255 238 200 / 0.8);
+  transition-duration: 60ms;
+}
+.meter .lamp.on::after { opacity: 1; }
+
+/* ---- Springs ---- */
+.springs {
+  position: absolute;
+  left: 4px;
+  top: 30px;
+  width: 62px;
+  height: 100px;
+  border-radius: 5px;
+  background: linear-gradient(#090604, #1a120c);
+  box-shadow: 0 1px 0 rgb(232 220 192 / 0.2), 0 0 0 1px #000;
+}
+.springs svg { position: absolute; inset: 0; }
+.coil-back { fill: none; stroke: #3a352f; stroke-width: 1.5; stroke-linecap: round; }
+.coil-front { fill: none; stroke: url(#coil-steel); stroke-width: 1.9; stroke-linecap: round; }
+.spring-hook { fill: none; stroke: var(--steel); stroke-width: 1.4; stroke-linecap: round; }
+.spring-mount { fill: url(#lever-steel); stroke: #000; stroke-width: 0.6; }
+.spring-bulb { fill: var(--amber-off); stroke: #000; stroke-width: 0.8; }
+
+/* ---- Sample player ---- */
+.player { height: 72px; margin-top: 4px; }
+.player .brand { left: 54px; top: 36px; font-size: 10px; }
+.sample-keys {
+  position: absolute;
+  left: 150px;
+  top: 20px;
+  display: flex;
+  gap: 6px;
+}
+
+/* Keys travel like those on a tape deck: the cap drops into its slot and stays down. */
+.key {
+  position: relative;
+  width: 100px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #060403;
+  box-shadow: 0 1px 0 rgb(232 220 192 / 0.16);
+  color: var(--ink-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.key-cap {
+  position: absolute;
+  inset: 1px 1px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 2px;
+  background: linear-gradient(var(--knob-hi), #261c15 55%, var(--knob-lo));
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.3), 0 3px 0 #1b130e, 0 4px 3px rgb(0 0 0 / 0.8);
+  transition: transform 60ms ease-out;
+}
+.key[aria-checked="true"],
+.key[aria-pressed="true"],
+.key:active { color: var(--ink); }
+.key[aria-checked="true"] .key-cap,
+.key[aria-pressed="true"] .key-cap,
+.key:active .key-cap {
+  transform: translateY(3px);
+  background: linear-gradient(#1d1510, #2a2019);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.8), inset 0 -1px rgb(232 220 192 / 0.1);
+}
+.key:focus { outline: none; }
+.key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.transport { position: absolute; top: 20px; width: 112px; }
+.key .lamp { position: relative; width: 8px; height: 8px; }
+.key .lamp::after { transition-duration: 120ms; }
+.key[aria-pressed="true"] .lamp::after { opacity: 1; }
+
+/* ---- Effect selector: a pointer knob that turns to the name of the current effect ---- */
+.selector {
+  position: absolute;
+  left: 568px;
+  top: 0;
+  width: 152px;
+  height: 72px;
+}
+.selector svg {
+  position: absolute;
+  left: 52px;
+  top: 16px;
+  overflow: visible;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.selector-pointer { transition: transform 120ms ease-out; }
+.selector-head { fill: url(#knob-cap); stroke: url(#knob-rim); }
+.selector-line { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.selector a {
+  position: absolute;
+  padding: 7px 5px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  color: var(--ink-dim);
+  text-decoration: none;
+}
+.selector a[aria-current] { color: var(--ink); }
+.selector a:focus { outline: none; }
+.selector a:focus-visible { outline: 2px solid var(--ink); outline-offset: -1px; }
+
+/* ---- Reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel.lit { --fade: 0s; }
+  .switch-lever,
+  .key-cap,
+  .selector-pointer,
+  .key .lamp::after,
+  .meter .lamp::after { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Shading shared by the knobs, switches and meters. -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="knob-shadow">
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="knob-skirt-light" x2="0" y2="1">
+      <stop offset="0" class="stop-ink" stop-opacity="0.34"/>
+      <stop offset="0.35" class="stop-ink" stop-opacity="0.07"/>
+      <stop offset="0.65" stop-color="#000" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="knob-cap" x2="0" y2="1">
+      <stop offset="0" class="stop-hi"/>
+      <stop offset="1" class="stop-lo"/>
+    </linearGradient>
+    <!-- The bulb sits low behind each meter face. -->
+    <radialGradient id="meter-bulb" gradientUnits="userSpaceOnUse" cx="56" cy="84" r="100">
+      <stop offset="0" stop-color="#ffdb9c"/>
+      <stop offset="0.5" class="stop-amber"/>
+      <stop offset="1" class="stop-amber-deep"/>
+    </radialGradient>
+    <linearGradient id="coil-steel" gradientUnits="userSpaceOnUse" x1="-8" x2="8">
+      <stop offset="0" stop-color="#4d4841"/>
+      <stop offset="0.4" stop-color="#c4bdb0"/>
+      <stop offset="1" stop-color="#5a544c"/>
+    </linearGradient>
+    <linearGradient id="lever-steel" x2="0" y2="1">
+      <stop offset="0" stop-color="#c4bdb0"/>
+      <stop offset="0.4" class="stop-steel"/>
+      <stop offset="1" stop-color="#4d4841"/>
+    </linearGradient>
+    <linearGradient id="knob-rim" x2="0" y2="1">
+      <stop offset="0" class="stop-ink" stop-opacity="0.5"/>
+      <stop offset="0.4" class="stop-ink" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="stage">
+  <main class="rack">
+  <section class="panel" data-effect="spring" aria-label="Long Coil">
+    <div class="faceplate"></div>
+    <div class="screw" style="top: 30px; --turn: 28deg"></div>
+    <div class="screw" style="top: 130px; --turn: 112deg"></div>
+    <div class="screw right" style="top: 30px; --turn: 81deg"></div>
+    <div class="screw right" style="top: 130px; --turn: 15deg"></div>
+
+    <div class="zone" data-power style="--x: 40; --w: 110">
+      <h1 class="brand">LONG COIL</h1>
+      <p class="subtitle">SPRING REVERB</p>
+    </div>
+
+    <div class="zone" data-knob="dwell" style="--x: 150; --w: 70; --d: 40"></div>
+    <div class="zone" data-knob="decay" style="--x: 220; --w: 90; --d: 64"></div>
+    <div class="zone" data-mode style="--x: 310; --w: 60"></div>
+    <div class="zone" data-knob="drip" style="--x: 370; --w: 70; --d: 40"></div>
+    <div class="zone" data-knob="tone" style="--x: 440; --w: 70; --d: 40"></div>
+    <div class="zone" data-knob="mix" style="--x: 510; --w: 70; --d: 40"></div>
+    <div class="zone" data-knob="output" style="--x: 580; --w: 70; --d: 40"></div>
+
+    <div class="zone" data-springs style="--x: 650; --w: 70" aria-hidden="true"></div>
+    <div class="zone" data-meters style="--x: 720; --w: 240" aria-hidden="true"></div>
+  </section>
+
+  <section class="panel player" aria-label="Sample player">
+    <div class="faceplate"></div>
+    <div class="screw" style="top: 18px; --turn: 64deg"></div>
+    <div class="screw" style="top: 54px; --turn: 150deg"></div>
+    <div class="screw right" style="top: 18px; --turn: 8deg"></div>
+    <div class="screw right" style="top: 54px; --turn: 97deg"></div>
+    <h2 class="brand">SAMPLE PLAYER</h2>
+  </section>
+  </main>
+</div>
+
+<script id="core">
+// Parameters, scaling, state, meter levels and clips. Nothing here touches the page,
+// so tests/spring-reverb.test.mjs can run this block directly.
+const Core = (() => {
+  'use strict';
+
+  const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+
+  // Every step is a multiple of 0.1, so one decimal removes floating-point residue.
+  // Adding 0 turns -0 into 0.
+  const tidy = (x) => Number(x.toFixed(1)) + 0;
+
+  // ---- Parameters ---------------------------------------------------------
+
+  const range = (from, to, step) =>
+    Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+  const decibels = (label) => ({
+    type: 'knob', label, min: -24, max: 12, default: 0, step: 0.5, fineStep: 0.1,
+    taper: 'linear', unit: 'dB', spokenUnit: 'decibels',
+    ticks: range(-24, 12, 6), majorTick: 0,
+  });
+
+  const percent = (label, defaultValue, max = 100) => ({
+    type: 'knob', label, min: 0, max, default: defaultValue, step: 1, fineStep: 0.1,
+    taper: 'linear', unit: '%', spokenUnit: 'percent',
+    dialMax: 100, ticks: range(0, 100, 10), majorTick: null,
+  });
+
+  const PARAMS = {
+    power: { type: 'switch', label: 'POWER', default: true },
+    dwell: percent('DWELL', 50),
+    decay: {
+      type: 'knob', label: 'DECAY', min: 0.5, max: 5, default: 2, step: 0.1, fineStep: 0.1,
+      taper: 'log', unit: 's', spokenUnit: 'seconds',
+      ticks: [0.5, 1, 2, 5], majorTick: null,
+    },
+    tank: {
+      type: 'choice', label: 'TANK', default: 'medium',
+      options: [
+        { value: 'short', label: 'SHORT', name: 'Short' },
+        { value: 'medium', label: 'MEDIUM', name: 'Medium' },
+        { value: 'long', label: 'LONG', name: 'Long' },
+      ],
+    },
+    drip: percent('DRIP', 50),
+    tone: percent('TONE', 50),
+    mix: percent('MIX', 35),
+    output: decibels('OUT'),
+  };
+
+  // The sample player is a separate unit, shared by every effect.
+  const PLAYER_PARAMS = {
+    sample: {
+      type: 'choice', label: 'SAMPLE', default: 'drums',
+      options: [
+        { value: 'drums', label: 'DRUMS', name: 'Drums' },
+        { value: 'guitar', label: 'GUITAR', name: 'Guitar' },
+        { value: 'keys', label: 'KEYS', name: 'Keys' },
+        { value: 'all', label: 'ALL', name: 'All' },
+      ],
+    },
+    playing: { type: 'switch', label: 'PLAY', default: false },
+  };
+
+  // ---- Scaling and formatting (knob parameters) ---------------------------
+
+  function fromPosition(param, position) {
+    const p = clamp(position, 0, 1);
+    return param.taper === 'log'
+      ? param.min * (param.max / param.min) ** p
+      : param.min + p * (param.max - param.min);
+  }
+
+  function toPosition(param, value) {
+    const v = clamp(value, param.min, param.max);
+    return param.taper === 'log'
+      ? Math.log(v / param.min) / Math.log(param.max / param.min)
+      : (v - param.min) / (param.max - param.min);
+  }
+
+  // Where a value sits on the printed dial, 0-1. FEEDBACK shares the 0-100% dial of the
+  // other percent knobs, so it stops at 95%, just short of the last tick.
+  const dialPosition = (param, value) =>
+    toPosition({ ...param, max: param.dialMax ?? param.max }, value);
+
+  // Rounds to a multiple of the step. Used for drags and typed values.
+  function quantize(param, value, fine = false) {
+    const step = fine ? param.fineStep : param.step;
+    return clamp(tidy(Math.round(value / step) * step), param.min, param.max);
+  }
+
+  // Adds whole steps without snapping to a multiple first. Used for wheel and keys.
+  function stepBy(param, value, count, fine = false) {
+    const step = fine ? param.fineStep : param.step;
+    return clamp(tidy(value + count * step), param.min, param.max);
+  }
+
+  function format(param, value) {
+    const v = tidy(value);
+    if (param.unit === 'dB') return `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1)} dB`;
+    if (param.unit === '%') return `${v}%`;
+    if (param.unit === 's') return `${v.toFixed(1)} s`;
+    return `${Math.round(v)} ${param.unit}`;
+  }
+
+  const speak = (param, value) => `${tidy(value)} ${param.spokenUnit}`;
+
+  // Returns a usable value, or null if the text is not a number in this unit.
+  function parse(param, text) {
+    const match = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-z%]*)$/i.exec(
+      text.trim().replace('\u2212', '-'));
+    if (!match) return null;
+    if (match[2] && match[2].toLowerCase() !== param.unit.toLowerCase()) return null;
+    return quantize(param, Number(match[1]), true);
+  }
+
+  // ---- Store --------------------------------------------------------------
+
+  // Returns the value to store, or undefined if it is not valid for the parameter.
+  function accept(param, value) {
+    if (param.type === 'knob') {
+      return Number.isFinite(value) ? clamp(value, param.min, param.max) + 0 : undefined;
+    }
+    if (param.type === 'choice') {
+      return param.options.some((o) => o.value === value) ? value : undefined;
+    }
+    return typeof value === 'boolean' ? value : undefined;
+  }
+
+  function createStore(params) {
+    const values = {};
+    for (const id of Object.keys(params)) values[id] = params[id].default;
+    const listeners = new Set();
+
+    return {
+      get: (id) => values[id],
+      set(id, value) {
+        const next = accept(params[id], value);
+        if (next === undefined || next === values[id]) return;
+        values[id] = next;
+        for (const listener of listeners) listener(id, next);
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+  }
+
+  // ---- Meter levels (spec section 6) --------------------------------------
+
+  const gain = (db) => 10 ** (db / 20);
+
+  const FULL_SCALE = 1.4125;    // needle amplitude at +3 VU, where 1 is 0 VU
+  const ZERO_VU = gain(-18);    // a sine wave at this RMS level reads 0 VU
+  const PEAK_LEVEL = gain(-6);  // sample level that lights the peak lamp
+
+  const needleAngle = (amplitude) => -45 + 90 * clamp(amplitude, 0, FULL_SCALE) / FULL_SCALE;
+
+  // Like a real VU meter, the needle follows the average of the rectified signal, scaled
+  // so that a sine wave reads its RMS level.
+  const SINE_AVERAGE_TO_RMS = Math.PI / (2 * Math.SQRT2);
+
+  function createLevelMeter() {
+    let holdLeft = 0; // seconds left on each peak lamp
+    let holdRight = 0;
+    const levels = { left: 0, right: 0, peakLeft: false, peakRight: false }; // reused
+
+    // Reads samples from `start` to the end of both arrays.
+    function advance(left, right, start, sampleRate, reducedMotion = false) {
+      const smoothing = 1 - Math.exp(-1 / ((reducedMotion ? 2 : 0.065) * sampleRate));
+      const scale = SINE_AVERAGE_TO_RMS / ZERO_VU;
+      let highestLeft = 0;
+      let highestRight = 0;
+      for (let i = start; i < left.length; i++) {
+        const a = Math.abs(left[i]);
+        const b = Math.abs(right[i]);
+        levels.left += (a * scale - levels.left) * smoothing;
+        levels.right += (b * scale - levels.right) * smoothing;
+        if (a > highestLeft) highestLeft = a;
+        if (b > highestRight) highestRight = b;
+      }
+      const elapsed = (left.length - start) / sampleRate;
+      const hold = reducedMotion ? 2.5 : 0.5;
+      holdLeft = highestLeft >= PEAK_LEVEL ? hold : Math.max(0, holdLeft - elapsed);
+      holdRight = highestRight >= PEAK_LEVEL ? hold : Math.max(0, holdRight - elapsed);
+      levels.peakLeft = holdLeft > 0;
+      levels.peakRight = holdRight > 0;
+      return levels;
+    }
+
+    // Power off: the needles fall by themselves and the lamps go out at once.
+    function fall(seconds, reducedMotion = false) {
+      const remaining = Math.exp(-seconds / (reducedMotion ? 2 : 0.065));
+      levels.left *= remaining;
+      levels.right *= remaining;
+      holdLeft = 0;
+      holdRight = 0;
+      levels.peakLeft = false;
+      levels.peakRight = false;
+      return levels;
+    }
+
+    return { advance, fall };
+  }
+
+  // ---- Limiter ------------------------------------------------------------
+
+  // Unchanged up to 0.7, then bends smoothly and never passes -1 dBFS.
+  function limitSample(x) {
+    const knee = 0.7;
+    const ceiling = gain(-1);
+    const size = Math.abs(x);
+    if (size <= knee) return x;
+    return Math.sign(x) * (knee + (ceiling - knee) * Math.tanh((size - knee) / (ceiling - knee)));
+  }
+
+  // ---- Clips (spec section 9) ---------------------------------------------
+
+  // Two bars at 96 BPM in A minor, on a grid of 32 sixteenth notes. Notes that ring past
+  // the end wrap around to the start, so the loop has no seam.
+  const CLIP_SECONDS = 5;
+  const SIXTEENTH = CLIP_SECONDS / 32;
+  const CLIP_PEAK = gain(-10);
+
+  const KICKS = [[0, 1], [7, 0.55], [10, 0.9], [16, 1], [26, 0.9]]; // [sixteenth, strength]
+  const SNARES = [[4, 1], [12, 1], [20, 1], [28, 1]];
+  const HATS = [[0, 0.6], [2, 1], [4, 0.6], [6, 1], [8, 0.6], [10, 1], [12, 0.6], [14, 1],
+    [16, 0.6], [18, 1], [20, 0.6], [22, 1], [24, 0.6], [25, 0.4], [26, 1]];
+  const GUITAR_NOTES = [ // [sixteenth, MIDI note, length in sixteenths, strength]
+    [0, 57, 3, 1], [3, 60, 3, 0.8], [6, 64, 3, 0.95], [10, 62, 2, 0.75], [12, 60, 3, 0.8],
+    [16, 53, 3, 1], [19, 57, 3, 0.8], [22, 60, 3, 0.85], [25, 64, 4, 0.95],
+  ];
+  const KEYS_CHORDS = [ // [sixteenth, MIDI notes, length in sixteenths, strength]
+    [0, [57, 64, 67, 72], 5, 1], [10, [57, 64, 67, 72], 2, 0.7],
+    [16, [53, 64, 67, 69], 5, 1], [26, [55, 62, 67, 71], 2, 0.7],
+  ];
+
+  const midiToHz = (note) => 440 * 2 ** ((note - 69) / 12);
+
+  // Seeded, so the clips are identical every time.
+  function createNoise(seed) {
+    let state = seed;
+    return () => {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2147483648 - 1;
+    };
+  }
+
+  // Adds a sound to a stereo clip. Pan runs from -1 (left) to 1 (right).
+  function addSound(clip, atSixteenth, pan, sound) {
+    const { left, right, sampleRate } = clip;
+    const start = Math.round(atSixteenth * SIXTEENTH * sampleRate);
+    const angle = (pan + 1) * Math.PI / 4;
+    const gainLeft = Math.cos(angle);
+    const gainRight = Math.sin(angle);
+    for (let i = 0; i < sound.length; i++) {
+      const at = (start + i) % left.length;
+      left[at] += sound[i] * gainLeft;
+      right[at] += sound[i] * gainRight;
+    }
+  }
+
+  function kickSound(sampleRate) {
+    const sound = new Float32Array(Math.round(0.4 * sampleRate));
+    let phase = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      phase += 2 * Math.PI * (48 + 110 * Math.exp(-t / 0.028)) / sampleRate;
+      const fadeIn = Math.min(1, t / 0.001);
+      const fadeOut = Math.min(1, (0.4 - t) / 0.05);
+      sound[i] = Math.sin(phase) * Math.exp(-t / 0.13) * fadeIn * fadeOut;
+    }
+    return sound;
+  }
+
+  function snareSound(sampleRate, noise) {
+    const sound = new Float32Array(Math.round(0.3 * sampleRate));
+    const smoothing = 1 - Math.exp(-2 * Math.PI * 1200 / sampleRate);
+    let low = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      const white = noise();
+      low += (white - low) * smoothing;
+      const body = Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.05)
+        + 0.5 * Math.sin(2 * Math.PI * 330 * t) * Math.exp(-t / 0.035);
+      const fadeOut = Math.min(1, (0.3 - t) / 0.05);
+      sound[i] = (0.5 * body + 0.45 * (white - low) * Math.exp(-t / 0.06)) * fadeOut;
+    }
+    return sound;
+  }
+
+  function hatSound(sampleRate, noise) {
+    const sound = new Float32Array(Math.round(0.12 * sampleRate));
+    const smoothing = 1 - Math.exp(-2 * Math.PI * 7000 / sampleRate);
+    let lowA = 0;
+    let lowB = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      const white = noise();
+      lowA += (white - lowA) * smoothing;
+      const high = white - lowA;
+      lowB += (high - lowB) * smoothing;
+      const fadeIn = Math.min(1, t / 0.0005);
+      const fadeOut = Math.min(1, (0.12 - t) / 0.03);
+      sound[i] = 0.3 * (high - lowB) * Math.exp(-t / 0.025) * fadeIn * fadeOut;
+    }
+    return sound;
+  }
+
+  // Plucked string (Karplus-Strong): a burst of noise circulates in a delay one period
+  // long, losing brightness and level on each pass.
+  function pluckSound(sampleRate, hz, seconds, noise) {
+    const release = 0.08;
+    const sound = new Float32Array(Math.round((seconds + release) * sampleRate));
+    const period = sampleRate / hz;
+    const string = new Float32Array(Math.ceil(period) + 2);
+
+    let soft = 0;
+    let sum = 0;
+    for (let i = 0; i < string.length; i++) {
+      soft += (noise() - soft) * 0.55; // a softer pick
+      string[i] = soft;
+      sum += soft;
+    }
+    for (let i = 0; i < string.length; i++) string[i] -= sum / string.length;
+
+    const loss = 10 ** (-3 / (hz * 3)); // 60 dB over 3 seconds
+    const delay = period - 0.5;          // averaging two samples adds the other half
+    const whole = Math.floor(delay);
+    const fraction = delay - whole;
+    const size = string.length;
+    let previous = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const a = string[(i - whole + size * 2) % size];
+      const b = string[(i - whole - 1 + size * 2) % size];
+      const delayed = a + (b - a) * fraction;
+      const next = loss * 0.5 * (delayed + previous);
+      previous = delayed;
+      string[i % size] = next;
+      const t = i / sampleRate;
+      sound[i] = next * Math.min(1, t / 0.001) * Math.min(1, (seconds + release - t) / release);
+    }
+    return sound;
+  }
+
+  // Electric piano: one sine bends the phase of another, with a short metallic "tine".
+  function pianoSound(sampleRate, hz, seconds) {
+    const release = 0.12;
+    const sound = new Float32Array(Math.round((seconds + release) * sampleRate));
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      const angle = 2 * Math.PI * hz * t;
+      const tone = Math.sin(angle + 1.3 * Math.exp(-t / 0.35) * Math.sin(angle));
+      const tine = 0.12 * Math.exp(-t / 0.06) * Math.sin(angle * 7);
+      sound[i] = (tone + tine) * Math.exp(-t / 0.9) * Math.min(1, t / 0.003)
+        * Math.min(1, (seconds + release - t) / release);
+    }
+    return sound;
+  }
+
+  const scaled = (sound, level) => sound.map((x) => x * level);
+
+  const CLIP_PARTS = {
+    drums(clip) {
+      const noise = createNoise(1);
+      const kick = kickSound(clip.sampleRate);
+      const snare = snareSound(clip.sampleRate, noise);
+      for (const [at, level] of KICKS) addSound(clip, at, 0, scaled(kick, level));
+      for (const [at, level] of SNARES) addSound(clip, at, 0, scaled(snare, level * 0.9));
+      for (const [at, level] of HATS) {
+        addSound(clip, at, 0.4, scaled(hatSound(clip.sampleRate, noise), level));
+      }
+    },
+    guitar(clip) {
+      const noise = createNoise(2);
+      for (const [at, note, length, level] of GUITAR_NOTES) {
+        const sound = pluckSound(clip.sampleRate, midiToHz(note), length * SIXTEENTH, noise);
+        const peak = sound.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+        addSound(clip, at, -0.4, scaled(sound, level / peak));
+      }
+    },
+    keys(clip) {
+      for (const [at, notes, length, level] of KEYS_CHORDS) {
+        for (const note of notes) {
+          const sound = pianoSound(clip.sampleRate, midiToHz(note), length * SIXTEENTH);
+          addSound(clip, at, 0.4, scaled(sound, level));
+        }
+      }
+    },
+  };
+
+  function createClip(sampleRate) {
+    const length = Math.round(CLIP_SECONDS * sampleRate);
+    return { left: new Float32Array(length), right: new Float32Array(length), sampleRate };
+  }
+
+  function setPeak(clip, target) {
+    let peak = 0;
+    for (const channel of [clip.left, clip.right]) {
+      for (const x of channel) peak = Math.max(peak, Math.abs(x));
+    }
+    for (const channel of [clip.left, clip.right]) {
+      for (let i = 0; i < channel.length; i++) channel[i] *= target / peak;
+    }
+  }
+
+  // Returns { drums, guitar, keys, all }, each with left and right samples.
+  function renderClips(sampleRate) {
+    const clips = {};
+    const all = createClip(sampleRate);
+    for (const [name, play] of Object.entries(CLIP_PARTS)) {
+      const clip = createClip(sampleRate);
+      play(clip);
+      setPeak(clip, CLIP_PEAK);
+      for (let i = 0; i < all.left.length; i++) {
+        all.left[i] += clip.left[i];
+        all.right[i] += clip.right[i];
+      }
+      clips[name] = clip;
+    }
+    setPeak(all, CLIP_PEAK);
+    clips.all = all;
+    return clips;
+  }
+
+  // ---- Exports ------------------------------------------------------------
+
+  return {
+    PARAMS, PLAYER_PARAMS, CLIP_SECONDS, renderClips, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
+    createStore, createLevelMeter, needleAngle, limitSample,
+  };
+})();
+</script>
+
+<script id="audio">
+// Everything that makes or measures sound. Uses stores and Web Audio, never the page.
+const Sound = (() => {
+  'use strict';
+
+  // ---- Sample player ------------------------------------------------------
+
+  const CLIP_FADE = 0.01; // seconds; avoids clicks when a clip starts, stops or changes
+  const CLIP_LEAD = 0.03; // seconds; browsers render sound in chunks, so later is too late
+
+  // Plays the selected clip. Every clip is the same length and follows one clock, so
+  // changing the sample keeps its place in the loop. `connect` receives the audio context
+  // and the player's output once, when sound first starts.
+  function createPlayerAudio(store, connect) {
+    let context = null;
+    let buffers = null;
+    let output = null;
+    let startedAt = 0;
+    let current = null;
+
+    // Browsers allow sound only after a click or key press, so this waits for PLAY.
+    function prepare() {
+      context = new AudioContext();
+      const clips = Core.renderClips(context.sampleRate);
+      buffers = Object.fromEntries(Object.entries(clips).map(([name, clip]) => {
+        const buffer = context.createBuffer(2, clip.left.length, clip.sampleRate);
+        buffer.copyToChannel(clip.left, 0);
+        buffer.copyToChannel(clip.right, 1);
+        return [name, buffer];
+      }));
+      output = new GainNode(context);
+      connect(context, output);
+    }
+
+    function fadeOut(time) {
+      if (!current) return;
+      const { source, fade } = current;
+      fade.gain.setValueAtTime(1, time);
+      fade.gain.linearRampToValueAtTime(0, time + CLIP_FADE);
+      source.stop(time + CLIP_FADE);
+      source.onended = () => fade.disconnect();
+      current = null;
+    }
+
+    function fadeIn(time) {
+      const source = new AudioBufferSourceNode(context, {
+        buffer: buffers[store.get('sample')], loop: true,
+      });
+      const fade = new GainNode(context, { gain: 0 });
+      fade.gain.setValueAtTime(0, time);
+      fade.gain.linearRampToValueAtTime(1, time + CLIP_FADE);
+      source.connect(fade).connect(output);
+      source.start(time, (time - startedAt) % Core.CLIP_SECONDS);
+      current = { source, fade };
+    }
+
+    store.subscribe((id) => {
+      if (id === 'playing' && store.get('playing')) {
+        if (!context) prepare();
+        context.resume();
+        startedAt = context.currentTime + CLIP_LEAD;
+        fadeIn(startedAt);
+      } else if (id === 'playing') {
+        fadeOut(context.currentTime + CLIP_LEAD);
+      } else if (id === 'sample' && store.get('playing')) {
+        const time = context.currentTime + CLIP_LEAD;
+        fadeOut(time);
+        fadeIn(time);
+      }
+    });
+  }
+
+  // ---- Listening to the sound for the meters ------------------------------
+
+  // Measures whatever is connected to `input`.
+  function createMeterTap(context) {
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const splitter = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    input.connect(splitter);
+    const [left, right] = [0, 1].map((channel) => {
+      const analyser = new AnalyserNode(context, { fftSize: 8192 });
+      splitter.connect(analyser, channel);
+      return { analyser, samples: new Float32Array(analyser.fftSize) };
+    });
+    let readUntil = context.currentTime;
+
+    return {
+      input,
+      // Passes on only the samples that have played since the last call.
+      read(levelMeter, reducedMotion) {
+        const now = context.currentTime;
+        const size = left.samples.length;
+        const fresh = Math.min(size, Math.round((now - readUntil) * context.sampleRate));
+        readUntil = now;
+        left.analyser.getFloatTimeDomainData(left.samples);
+        right.analyser.getFloatTimeDomainData(right.samples);
+        return levelMeter.advance(
+          left.samples, right.samples, size - fresh, context.sampleRate, reducedMotion);
+      },
+    };
+  }
+
+  // ---- Shaping curves -----------------------------------------------------
+
+  // Applies shape(x) to the signal, for x from -reach to reach. Oversampling reduces harsh
+  // digital overtones but can delay the sound slightly.
+  function createShaper(context, shape, reach, oversample = 'none') {
+    const points = 8193;
+    const curve = Float32Array.from({ length: points }, (_, i) =>
+      shape((i / (points - 1) * 2 - 1) * reach));
+    const input = new GainNode(context, { gain: 1 / reach }); // the curve spans -1 to 1
+    const output = new WaveShaperNode(context, { curve, oversample });
+    input.connect(output);
+    return { input, output };
+  }
+
+  // Protects ears and speakers. Comes after the meters, so they show the true level.
+  const createLimiter = (context) => createShaper(context, Core.limitSample, 32);
+
+  // ---- Smooth changes -----------------------------------------------------
+
+  // Time constants in seconds. A change is about 95% done after three of them.
+  const SMOOTH = 0.007;      // levels: quick, but without clicks
+  const FILTER_GLIDE = 0.03; // filters need longer, or Firefox ticks on a big jump
+  const POWER_FADE = 0.004;  // with LEAD, silent within 50 ms
+  const LEAD = 0.02;         // Firefox applies changes late; starting in the past would click
+  const FLAT = -3.01;        // filter Q in dB for no bump at the corner, so echoes cannot build up
+
+  function glide(context, param, value, timeConstant = SMOOTH) {
+    param.setTargetAtTime(value, context.currentTime + LEAD, timeConstant);
+  }
+
+  // ---- Exports ------------------------------------------------------------
+
+  return { createPlayerAudio, createMeterTap, createLimiter };
+})();
+</script>
+
+<script id="ui">
+(() => {
+  'use strict';
+
+  function element(className, text = '') {
+    const node = document.createElement('div');
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  // ---- Panel scaling ------------------------------------------------------
+
+  const stage = document.querySelector('.stage');
+
+  function fitPanel() {
+    const width = document.documentElement.clientWidth;
+    stage.style.setProperty('--scale', Math.min(2, Math.max(0.75, width / 1000)));
+  }
+  addEventListener('resize', fitPanel);
+  fitPanel();
+
+  // ---- Drawing ------------------------------------------------------------
+
+  // Controls waiting for the next frame: one draw each, however many input events arrive.
+  const pending = new Set();
+
+  function drawPending() {
+    for (const draw of pending) draw();
+    pending.clear();
+  }
+
+  // Draws a control now, and again on the next frame after its value changes.
+  function keepDrawn(store, id, draw) {
+    draw();
+    store.subscribe((changed) => { if (changed === id) pending.add(draw); });
+  }
+
+  // ---- Knob ---------------------------------------------------------------
+
+  const DRAG_RANGE = 200;       // screen px for the full range
+  const FINE_DRAG_RANGE = 1000;
+  const DRAG_THRESHOLD = 3;     // keeps a double-click from nudging the value
+  const WHEEL_STEP = 100;       // px of scrolling per step
+  const WHEEL_UNIT = [1, WHEEL_STEP / 3, WHEEL_STEP]; // px per pixel, line and page
+
+  const knobAngle = (position) => -135 + 270 * position;
+
+  const fluteCount = (radius) => Math.round(radius * 1.2);
+
+  // A circle with shallow scallops, like the grip on a Bakelite knob.
+  function flutedPath(radius) {
+    const flutes = fluteCount(radius);
+    const points = flutes * 8;
+    let path = '';
+    for (let i = 0; i < points; i++) {
+      const angle = i / points * 2 * Math.PI;
+      const depth = radius * 0.045 * Math.abs(Math.sin(angle * flutes / 2)) ** 0.7;
+      const r = radius * 0.955 + depth;
+      path += `${i ? 'L' : 'M'}${(r * Math.sin(angle)).toFixed(2)} ${(-r * Math.cos(angle)).toFixed(2)}`;
+    }
+    return `${path}Z`;
+  }
+
+  // Grooves between the flutes, running from the cap to the edge.
+  function groovePath(inner, outer, count) {
+    let path = '';
+    for (let i = 0; i < count; i++) {
+      const x = Math.sin(i / count * 2 * Math.PI);
+      const y = -Math.cos(i / count * 2 * Math.PI);
+      path += `M${(x * inner).toFixed(2)} ${(y * inner).toFixed(2)}`
+        + `L${(x * outer).toFixed(2)} ${(y * outer).toFixed(2)}`;
+    }
+    return path;
+  }
+
+  function knobDrawing(param, diameter) {
+    const r = diameter / 2;
+    const half = r + 12;
+    const cap = r * 0.74;
+    const ticks = param.ticks.map((value) => {
+      const end = r + (value === param.majorTick ? 10 : 7);
+      const angle = knobAngle(Core.dialPosition(param, value));
+      return `<line class="knob-tick" y1="${-r - 4}" y2="${-end}" transform="rotate(${angle})"/>`;
+    }).join('');
+    return `
+      <svg viewBox="${-half} ${-half} ${half * 2} ${half * 2}" aria-hidden="true"
+        style="inset: -12px; width: ${half * 2}px; height: ${half * 2}px">
+        <circle cy="${r * 0.2}" r="${r * 1.16}" fill="url(#knob-shadow)"/>
+        ${ticks}
+        <g data-turns>
+          <path class="knob-flutes" d="${flutedPath(r)}"/>
+          <path class="knob-grooves" d="${groovePath(cap, r * 0.96, fluteCount(r))}"/>
+        </g>
+        <circle r="${r * 0.985}" fill="url(#knob-skirt-light)"/>
+        <circle r="${cap}" fill="url(#knob-cap)" stroke="url(#knob-rim)"/>
+        <g data-turns><rect class="knob-pointer" x="-1.25" y="${-r * 0.93}" width="2.5"
+          height="${r * 0.55}" rx="1"/></g>
+      </svg>`;
+  }
+
+  // The longest readout this knob can show, such as "1000 ms" or "+12.0 dB".
+  function widestReadout(param) {
+    let widest = '';
+    const count = Math.round((param.max - param.min) / param.fineStep);
+    for (let i = 0; i <= count; i++) {
+      const text = Core.format(param, Core.stepBy(param, param.min, i, true));
+      if (text.length >= widest.length) widest = text;
+    }
+    return widest;
+  }
+
+  function createKnob(zone, store, id) {
+    const param = Core.PARAMS[id];
+    const diameter = Number(zone.style.getPropertyValue('--d'));
+
+    const knob = element('knob');
+    knob.style.width = knob.style.height = `${diameter}px`;
+    knob.innerHTML = knobDrawing(param, diameter);
+    knob.tabIndex = 0;
+    knob.setAttribute('role', 'slider');
+    knob.setAttribute('aria-label', param.label);
+    knob.setAttribute('aria-valuemin', param.min);
+    knob.setAttribute('aria-valuemax', param.max);
+    const turning = knob.querySelectorAll('[data-turns]');
+
+    const readout = element('readout');
+    const readoutValue = element('readout-value');
+    const defaultText = Core.format(param, param.default);
+    readoutValue.dataset.default = defaultText;
+    readoutValue.style.setProperty('--extra', widestReadout(param).length - defaultText.length);
+    const readoutText = document.createElement('span');
+    readoutValue.append(readoutText);
+    readout.append(readoutValue);
+
+    const input = document.createElement('input');
+    input.className = 'readout-input';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.hidden = true;
+    input.setAttribute('aria-label', `${param.label} value in ${param.spokenUnit}`);
+
+    zone.append(element('label', param.label), knob, readout, input);
+
+    function draw() {
+      const value = store.get(id);
+      const turn = `rotate(${knobAngle(Core.dialPosition(param, value))})`;
+      for (const part of turning) part.setAttribute('transform', turn);
+      readoutText.textContent = Core.format(param, value);
+      knob.setAttribute('aria-valuenow', value);
+      knob.setAttribute('aria-valuetext', Core.speak(param, value));
+    }
+    keepDrawn(store, id, draw);
+
+    // Drag. The position is unrounded and grows by each movement, so pressing
+    // Shift partway through changes the speed without moving the value.
+    let drag = null;
+
+    // For every change that is not a drag; keeps a drag in progress in step.
+    function change(value) {
+      store.set(id, value);
+      if (drag) drag.position = Core.toPosition(param, store.get(id));
+    }
+
+    knob.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || drag) return;
+      knob.focus({ preventScroll: true });
+      knob.setPointerCapture(event.pointerId);
+      drag = {
+        pointer: event.pointerId,
+        y: event.clientY,
+        moving: false,
+        position: Core.toPosition(param, store.get(id)),
+      };
+    });
+
+    knob.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.pointer) return;
+      if (event.buttons === 0) { // released where the browser could not report it
+        drag = null;
+        return;
+      }
+      const distance = drag.y - event.clientY;
+      if (!drag.moving && Math.abs(distance) < DRAG_THRESHOLD) return;
+      drag.y = event.clientY;
+      if (!drag.moving) {
+        drag.moving = true;
+        return;
+      }
+      if (distance === 0) return;
+      const range = event.shiftKey ? FINE_DRAG_RANGE : DRAG_RANGE;
+      drag.position = Math.min(1, Math.max(0, drag.position + distance / range));
+      store.set(id, Core.quantize(param, Core.fromPosition(param, drag.position), event.shiftKey));
+    });
+
+    // Fires after release, cancellation or loss of capture.
+    knob.addEventListener('lostpointercapture', (event) => {
+      if (drag && event.pointerId === drag.pointer) drag = null;
+    });
+
+    knob.addEventListener('dblclick', () => change(param.default));
+
+    // Wheel. Some systems turn Shift + wheel sideways, so use the larger axis.
+    let scrolled = 0;
+    knob.addEventListener('wheel', (event) => {
+      if (event.ctrlKey) return; // browser zoom
+      event.preventDefault();
+      const { deltaX, deltaY } = event;
+      const delta = -(Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY)
+        * WHEEL_UNIT[event.deltaMode];
+      if (delta * scrolled < 0) scrolled = 0;
+      scrolled += delta;
+      const steps = Math.trunc(scrolled / WHEEL_STEP);
+      if (steps === 0) return;
+      scrolled -= steps * WHEEL_STEP;
+      change(Core.stepBy(param, store.get(id), steps, event.shiftKey));
+    }, { passive: false });
+    knob.addEventListener('pointerleave', () => { scrolled = 0; });
+
+    // Keyboard
+    knob.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const step = (count, fine) => change(Core.stepBy(param, store.get(id), count, fine));
+      switch (event.key) {
+        case 'ArrowUp': case 'ArrowRight': step(1, event.shiftKey); break;
+        case 'ArrowDown': case 'ArrowLeft': step(-1, event.shiftKey); break;
+        case 'PageUp': step(10); break;
+        case 'PageDown': step(-10); break;
+        case 'Home': change(param.min); break;
+        case 'End': change(param.max); break;
+        case 'Enter': if (!event.repeat) startTyping(); break;
+        default: return;
+      }
+      event.preventDefault();
+    });
+
+    // Typed values
+    let typing = false;
+
+    function startTyping() {
+      typing = true;
+      input.value = Core.format(param, store.get(id));
+      input.hidden = false;
+      readout.hidden = true;
+      input.focus();
+      input.select();
+    }
+
+    function stopTyping(apply) {
+      if (!typing) return; // hiding the field also fires blur
+      typing = false;
+      const value = apply ? Core.parse(param, input.value) : null;
+      if (value !== null) change(value);
+      input.hidden = true;
+      readout.hidden = false;
+    }
+
+    readout.addEventListener('click', startTyping);
+    input.addEventListener('blur', () => stopTyping(true));
+    input.addEventListener('keydown', (event) => {
+      if (event.repeat || event.isComposing) return;
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      event.preventDefault();
+      stopTyping(event.key === 'Enter');
+      knob.focus({ preventScroll: true });
+    });
+  }
+
+  // ---- Radio groups: the mode lever and the sample keys -------------------
+
+  // Adds the roles, clicks and arrow keys. Only the selected item is a tab stop.
+  function connectRadios(store, id, param, group, items, { wrap }) {
+    const { options } = param;
+    const selected = () => options.findIndex((option) => option.value === store.get(id));
+
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', param.label);
+    items.forEach((item, i) => {
+      item.setAttribute('role', 'radio');
+      item.setAttribute('aria-label', options[i].name);
+      item.addEventListener('click', () => store.set(id, options[i].value));
+    });
+
+    keepDrawn(store, id, () => {
+      items.forEach((item, i) => {
+        item.setAttribute('aria-checked', i === selected());
+        item.tabIndex = i === selected() ? 0 : -1;
+      });
+    });
+
+    group.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const move = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+      if (!move) return;
+      event.preventDefault();
+      const count = options.length;
+      const target = selected() + move;
+      const next = wrap ? (target + count) % count : Math.min(count - 1, Math.max(0, target));
+      store.set(id, options[next].value);
+      items[next].focus();
+    });
+  }
+
+  // ---- Switches -----------------------------------------------------------
+
+  const MODE_ROW_HEIGHT = 20;
+  const POWER_TRAVEL = 12;
+
+  function createModeSwitch(zone, store, id) {
+    const param = Core.PARAMS[id];
+
+    const group = element('mode');
+    group.innerHTML = `
+      <svg width="16" height="60" aria-hidden="true">
+        <rect class="switch-slot" x="5" y="4.5" width="6" height="51" rx="3"/>
+        <g class="switch-lever">
+          <rect x="0.5" y="4" width="15" height="12" rx="2.5" fill="url(#lever-steel)" stroke="#000"/>
+          <path class="switch-grip" d="M3 8.5H13M3 11.5H13"/>
+        </g>
+      </svg>`;
+    const lever = group.querySelector('.switch-lever');
+    const rows = param.options.map((option) => element('mode-row', option.label));
+    group.append(...rows);
+    zone.append(element('label', param.label), group);
+
+    // A lever stops at its ends, so the arrow keys do not wrap around.
+    connectRadios(store, id, param, group, rows, { wrap: false });
+    keepDrawn(store, id, () => {
+      const index = param.options.findIndex((option) => option.value === store.get(id));
+      lever.style.transform = `translateY(${index * MODE_ROW_HEIGHT}px)`;
+    });
+  }
+
+  function createPowerSwitch(zone, store, panel) {
+    const { label } = Core.PARAMS.power;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'power';
+    button.setAttribute('role', 'switch');
+    button.innerHTML = `
+      <svg width="28" height="16" style="left: 3px; top: 4px" aria-hidden="true">
+        <rect class="switch-slot" x="0.5" y="5" width="27" height="6" rx="3"/>
+        <g class="switch-lever">
+          <rect x="1.5" y="0.5" width="13" height="15" rx="2.5" fill="url(#lever-steel)" stroke="#000"/>
+          <path class="switch-grip" d="M6.5 3.5V12.5M9.5 3.5V12.5"/>
+        </g>
+      </svg>`;
+    button.append(label, element('lamp'));
+    const lever = button.querySelector('.switch-lever');
+    zone.append(button);
+
+    keepDrawn(store, 'power', () => {
+      const on = store.get('power');
+      button.setAttribute('aria-checked', on);
+      lever.style.transform = `translateX(${on ? POWER_TRAVEL : 0}px)`;
+      panel.classList.toggle('lit', on);
+    });
+
+    button.addEventListener('click', () => store.set('power', !store.get('power')));
+  }
+
+  // ---- Meter --------------------------------------------------------------
+
+  const METER = { pivotX: 56, pivotY: 88, arc: 56, numerals: 64 };
+  const METER_MARKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
+  // Signs appear only at the two ends, as on a real VU meter.
+  const METER_NUMERALS = { '-20': '-20', '-10': '10', '-5': '5', '-3': '3', 0: '0', 3: '+3' };
+
+  const vuToAngle = (vu) => Core.needleAngle(10 ** (vu / 20));
+
+  function meterPoint(angle, radius) {
+    const a = angle * Math.PI / 180;
+    const x = METER.pivotX + radius * Math.sin(a);
+    const y = METER.pivotY - radius * Math.cos(a);
+    return `${x.toFixed(2)} ${y.toFixed(2)}`;
+  }
+
+  function meterArc(fromVu, toVu, radius) {
+    return `M${meterPoint(vuToAngle(fromVu), radius)}`
+      + `A${radius} ${radius} 0 0 1 ${meterPoint(vuToAngle(toVu), radius)}`;
+  }
+
+  function meterTicks(marks) {
+    return marks.map((vu) => {
+      const inner = METER.arc - (vu in METER_NUMERALS ? 6 : 4);
+      return `M${meterPoint(vuToAngle(vu), METER.arc)}L${meterPoint(vuToAngle(vu), inner)}`;
+    }).join('');
+  }
+
+  function meterFace(channel) {
+    const { arc, numerals, pivotX, pivotY } = METER;
+    const labels = Object.entries(METER_NUMERALS).map(([vu, text]) => {
+      const [x, y] = meterPoint(vuToAngle(Number(vu)), numerals).split(' ');
+      return `<text x="${x}" y="${y}">${text}</text>`;
+    }).join('');
+    return `
+      <svg width="112" height="100">
+        <rect class="meter-light" width="112" height="100" fill="url(#meter-bulb)"/>
+        <path class="meter-scale" d="${meterArc(-20, 0, arc)}${meterTicks(METER_MARKS.filter((vu) => vu <= 0))}"/>
+        <path class="meter-over" stroke-width="3" d="${meterArc(0, 3, arc - 1)}"/>
+        <path class="meter-over" d="${meterTicks(METER_MARKS.filter((vu) => vu > 0))}"/>
+        ${labels}
+        <text x="56" y="62" style="font-size: 12px">VU</text>
+        <text x="12" y="12" style="font-size: 10px">${channel}</text>
+      </svg>
+      <svg class="meter-needle" width="4" height="58"><path d="M2 0V58"/></svg>
+      <svg width="112" height="100">
+        <circle cx="${pivotX}" cy="${pivotY + 2}" r="12" fill="#1a0f08"/>
+        <circle cx="${pivotX}" cy="${pivotY}" r="2.5" fill="#000" fill-opacity="0.6"/>
+      </svg>
+      <div class="lamp"></div>
+      <div class="meter-glass"></div>`;
+  }
+
+  // Knows nothing about where its levels come from.
+  function createMeter(zone, channel, left) {
+    const meter = element('meter');
+    meter.style.left = `${left}px`;
+    const face = element('meter-window');
+    face.innerHTML = meterFace(channel);
+    meter.append(face);
+    zone.append(meter);
+    const needle = face.querySelector('.meter-needle');
+    const lamp = face.querySelector('.lamp');
+    let shownAngle = null;
+    let shownPeak = false;
+
+    return {
+      show(amplitude, peak) {
+        const angle = Core.needleAngle(amplitude).toFixed(2);
+        if (angle !== shownAngle) {
+          shownAngle = angle;
+          needle.style.transform = `rotate(${angle}deg)`;
+        }
+        if (peak !== shownPeak) {
+          shownPeak = peak;
+          lamp.classList.toggle('on', peak);
+        }
+      },
+    };
+  }
+
+  // ---- Springs ------------------------------------------------------------
+
+  const COILS = 15;
+  const COIL_PITCH = 4.4;
+
+  // Each coil is its own group, so that it can move by itself.
+  function springDrawing(x) {
+    const coils = Array.from({ length: COILS }, (_, i) => `
+      <g class="coil"><g transform="translate(0 ${(16 + i * COIL_PITCH).toFixed(1)})">
+        <path class="coil-back" d="M7 2.6C7 5 -7 4.6 -7 ${COIL_PITCH}"/>
+        <path class="coil-front" d="M-7 0C-7 3 7 4 7 2.6"/>
+      </g></g>`).join('');
+    const end = 16 + COILS * COIL_PITCH;
+    return `<g transform="translate(${x} 0)">
+      <path class="spring-hook" d="M0 8V12C0 14 -7 13 -7 16M-7 ${end}C-7 ${end + 3} 0 ${end + 1} 0 ${end + 4}V${end + 7}"/>
+      ${coils}
+      <rect class="spring-mount" x="-5" y="5.5" width="10" height="4" rx="1"/>
+      <rect class="spring-mount" x="-5" y="${end + 6}" width="10" height="4" rx="1"/>
+    </g>`;
+  }
+
+  function createSprings(zone) {
+    const springs = element('springs');
+    springs.innerHTML = `
+      <svg width="62" height="100">
+        ${springDrawing(17)}${springDrawing(45)}
+        <circle class="spring-bulb" cx="31" cy="90" r="3.2"/>
+      </svg>
+      <div class="meter-glass"></div>`;
+    zone.append(springs);
+  }
+
+  // ---- Sample player ------------------------------------------------------
+
+  function createKey(label) {
+    const key = document.createElement('button');
+    key.type = 'button';
+    key.className = 'key';
+    const cap = element('key-cap', label);
+    key.append(cap);
+    return { key, cap };
+  }
+
+  function createPlayerPanel(panel, store) {
+    const { sample, playing } = Core.PLAYER_PARAMS;
+
+    const group = element('sample-keys');
+    const keys = sample.options.map((option) => createKey(option.label).key);
+    group.append(...keys);
+    connectRadios(store, 'sample', sample, group, keys, { wrap: true });
+
+    const { key: play, cap } = createKey(playing.label);
+    cap.append(element('lamp'));
+    play.classList.add('transport');
+    play.style.left = '724px';
+    play.addEventListener('click', () => store.set('playing', true));
+    keepDrawn(store, 'playing', () => play.setAttribute('aria-pressed', store.get('playing')));
+
+    const { key: stop } = createKey('STOP');
+    stop.classList.add('transport');
+    stop.style.left = '844px';
+    stop.addEventListener('click', () => store.set('playing', false));
+
+    panel.append(group, play, stop);
+  }
+
+  // ---- Effect selector ----------------------------------------------------
+
+  // Each effect is its own page. `angle` is where its name sits around the knob.
+  const EFFECTS = [
+    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: -70 },
+    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: 0 },
+    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 70 },
+  ];
+  const SELECTOR_CENTER = { x: 76, y: 40 };
+  const SELECTOR_TURN = 130; // ms, so the knob is seen to turn before the page changes
+
+  function createEffectSelector(panel, currentId, leave) {
+    const current = EFFECTS.findIndex((effect) => effect.id === currentId);
+    const selector = document.createElement('nav');
+    selector.className = 'selector';
+    selector.setAttribute('aria-label', 'Effect');
+    const ticks = EFFECTS.map(({ angle }) =>
+      `<line class="knob-tick" y1="-20" y2="-23" transform="rotate(${angle})"/>`).join('');
+    selector.innerHTML = `
+      <svg viewBox="-24 -24 48 48" width="48" height="48" aria-hidden="true">
+        <circle cy="3" r="18" fill="url(#knob-shadow)"/>
+        <circle r="24" fill="none" pointer-events="all"/>
+        ${ticks}
+        <g class="selector-pointer">
+          <path class="selector-head" d="M-2.2 -18H2.2L6 -8.5A11 11 0 1 1 -6 -8.5Z"/>
+          <path class="selector-line" d="M0 -15.5V-4"/>
+        </g>
+      </svg>`;
+    const pointer = selector.querySelector('.selector-pointer');
+
+    const links = EFFECTS.map(({ label, name, page, angle }, i) => {
+      const link = document.createElement('a');
+      link.href = page;
+      link.textContent = label;
+      link.setAttribute('aria-label', name);
+      if (i === current) link.setAttribute('aria-current', 'page');
+      const a = angle * Math.PI / 180;
+      const x = SELECTOR_CENTER.x + 22 * Math.sin(a);
+      const distance = angle === 0 ? 31 : 27; // a name above its tick needs more room
+      link.style.top = `${SELECTOR_CENTER.y - distance * Math.cos(a)}px`;
+      if (angle < 0) link.style.right = `${152 - x}px`;
+      else link.style.left = `${x}px`;
+      if (angle === 0) link.style.transform = 'translate(-50%, -50%)';
+      link.addEventListener('click', (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // new tab
+        event.preventDefault();
+        select(i);
+      });
+      return link;
+    });
+    selector.append(...links);
+    panel.querySelector('.transport').before(selector); // keeps the tab order left to right
+
+    const turnTo = (i) => { pointer.style.transform = `rotate(${EFFECTS[i].angle}deg)`; };
+    turnTo(current);
+
+    function select(i) {
+      if (i === current) return;
+      turnTo(i);
+      leave();
+      setTimeout(() => { location.href = EFFECTS[i].page; }, SELECTOR_TURN);
+    }
+
+    // Like a real selector, the knob clicks round to the next position.
+    selector.querySelector('svg').addEventListener('click', () =>
+      select((current + 1) % EFFECTS.length));
+
+    // Coming back with the browser's Back button can show this page as it was left.
+    addEventListener('pageshow', () => turnTo(current));
+  }
+
+  // ---- Startup ------------------------------------------------------------
+
+  const store = Core.createStore(Core.PARAMS);
+
+  createModeSwitch(document.querySelector('[data-mode]'), store, 'tank');
+  for (const zone of document.querySelectorAll('[data-knob]')) {
+    createKnob(zone, store, zone.dataset.knob);
+  }
+
+  createSprings(document.querySelector('[data-springs]'));
+
+  const meterZone = document.querySelector('[data-meters]');
+  const meterLeft = createMeter(meterZone, 'L', 4);
+  const meterRight = createMeter(meterZone, 'R', 124);
+
+  // Last, and after the unlit panel has been styled, so that the lamps warm up on load.
+  const panel = document.querySelector('[data-effect]');
+  panel.getBoundingClientRect();
+  createPowerSwitch(document.querySelector('[data-power]'), store, panel);
+
+  const playerStore = Core.createStore(Core.PLAYER_PARAMS);
+  const playerPanel = document.querySelector('.player');
+  createPlayerPanel(playerPanel, playerStore);
+  createEffectSelector(playerPanel, panel.dataset.effect, () => playerStore.set('playing', false));
+
+  let meterTap = null; // exists once sound has started
+  Sound.createPlayerAudio(playerStore, (context, output) => {
+    const limiter = Sound.createLimiter(context);
+    meterTap = Sound.createMeterTap(context);
+    output.connect(meterTap.input);
+    output.connect(limiter.input);
+    limiter.output.connect(context.destination);
+  });
+
+  // ---- Animation loop: the only place that draws changes ------------------
+
+  const levelMeter = Core.createLevelMeter();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let previousTime = null;
+
+  function frame(time) {
+    drawPending();
+    const elapsed = previousTime === null ? 0 : time - previousTime;
+    previousTime = time;
+    const levels = meterTap && store.get('power')
+      ? meterTap.read(levelMeter, reducedMotion.matches)
+      : levelMeter.fall(elapsed / 1000, reducedMotion.matches);
+    meterLeft.show(levels.left, levels.peakLeft);
+    meterRight.show(levels.right, levels.peakRight);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>

@@ -20,3 +20,26 @@ Decide first:
 4. Where does SET go? The player has little free space left beside the effect selector.
 
 Do combinations first, because settings per sample depends on how they work.
+
+## Effects that stay on together
+Parked on 2026-12-19. `/chain` picks this up.
+
+**Wanted:** set up an effect, such as the reverb, switch it on, and have it keep working with its settings while using the other effects. Each effect gets an on/off control.
+
+- The sound side is ready: every effect has one input and one output, so they can be connected in a row.
+- **The pages are not.** Each effect is a separate HTML page, and opening another page stops the first one's sound. Effects can only run together if one page holds them all.
+- Likely approach: one page with all the effects, where the selector knob changes which panel is shown instead of opening another page. This also ends the copying of shared code and keeps settings when switching.
+
+Decide first:
+1. Move to one page? This replaces the earlier choice of one HTML file per effect.
+2. What order does the sound take? A common one is drive, then echo, then reverb. Fixed, or changeable?
+3. What does "off" do? POWER now silences the unit. In a row of effects, off must let the sound pass through unchanged, so POWER could change meaning or a separate IN/OUT switch could be added.
+4. How does the player show which effects are on while their panels are hidden? A small lamp beside each name on the selector is one option.
+5. Do the meters show the selected effect's output or the final sound?
+
+Best done before settings per sample, since both decide where settings are kept. Easier to do before adding more effects.
+
+## Selector knob: going backwards
+Reported on 2026-12-19. Clicking the knob always steps to the next effect, so from SPRING it wraps to ECHO instead of going back to DRIVE. Clicking a name works.
+
+Suggested fix: clicking the left half of the knob turns it left and the right half turns it right, stopping at the ends like a real selector. Dragging could do the same. The code is shared, so change every page.

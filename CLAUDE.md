@@ -6,12 +6,13 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 |---|---|---|---|
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Complete |
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
+| Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Phase 1 complete; phase 2 in progress |
 
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
 - `docs/tape-delay/tuning.md` lists sound adjustments the user may want later.
 - Section numbers match across specs. A later effect's spec lists only what differs from the delay's.
-- `docs/later.md`: parked ideas. `/samples` picks up the sample combinations and settings work.
-- `tests/`: logic tests for each page's `core` script.
+- `docs/later.md`: parked ideas. `/samples` picks up the sample combinations and settings work. `/chain` picks up running several effects at once.
+- `tests/`: logic tests for each page's `core` script, and `shared.test.mjs`, which compares the shared code in every page.
 
 ## Commands
 - Run: `open index.html` (no dev server, no build step)

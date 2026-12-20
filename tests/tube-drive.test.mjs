@@ -4,56 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-const delayPage = read('index.html');
-const drivePage = read('tube-drive.html');
+const page = read('tube-drive.html');
 const scriptIn = (html, id) => new RegExp(`<script id="${id}">([\\s\\S]*?)</script>`).exec(html)[1];
 const loadCore = (html) => new Function(`${scriptIn(html, 'core')}; return Core;`)();
-const Core = loadCore(drivePage);
+const Core = loadCore(page);
 const { PARAMS, fromPosition, toPosition, format, speak, parse } = Core;
 
 const near = (actual, expected, tolerance, what = '') =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${what} expected ${expected}, got ${actual}`);
-
-// ---- Shared code ----
-
-// Splits code at its "---- Name ----" headings. Notes in parentheses are not part of a name.
-function sections(code) {
-  const parts = code.split(/^\s*(?:\/\/|\/\*) ---- (.+?) -{4,}(?: \*\/)?$/m);
-  const found = {};
-  for (let i = 1; i < parts.length; i += 2) {
-    found[parts[i].replace(/\s*\(.*\)$/, '')] = parts[i + 1].trim();
-  }
-  return found;
-}
-
-const blocks = {
-  styles: (html) => /<style>([\s\S]*?)<\/style>/.exec(html)[1],
-  core: (html) => scriptIn(html, 'core'),
-  audio: (html) => scriptIn(html, 'audio'),
-  ui: (html) => scriptIn(html, 'ui'),
-};
-
-// The only sections that may differ between the pages. Anything else must match exactly.
-const OWN = {
-  styles: ['Tubes'],
-  core: ['Parameters', 'Delay settings', 'Drive settings', 'Tube glow', 'Exports'],
-  audio: ['The delay', 'The drive', 'Exports'],
-  ui: ['Tubes', 'Startup', 'Animation loop: the only place that draws changes'],
-};
-
-test('shared code is identical in both pages', () => {
-  for (const [block, extract] of Object.entries(blocks)) {
-    const delay = sections(extract(delayPage));
-    const drive = sections(extract(drivePage));
-    const names = new Set([...Object.keys(delay), ...Object.keys(drive)]);
-    const shared = [...names].filter((name) => !OWN[block].includes(name));
-    assert.ok(shared.length >= 3, `${block}: found only ${shared.length} shared sections`);
-    for (const name of shared) {
-      assert.ok(delay[name] === drive[name], `"${name}" in ${block} differs between the pages`);
-    }
-  }
-  assert.deepEqual(Core.PLAYER_PARAMS, loadCore(delayPage).PLAYER_PARAMS);
-});
 
 // ---- Parameters ----
 

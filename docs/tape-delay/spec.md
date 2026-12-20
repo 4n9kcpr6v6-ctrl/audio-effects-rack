@@ -246,7 +246,7 @@ A second rack unit sits directly below the delay, 4 px apart. It is 1000 x 72 px
 |---|---|---|
 | `SAMPLE PLAYER` | 54-150 | Brand lettering, 10 px |
 | Sample keys | 150-568 | DRUMS, GUITAR, KEYS, ALL; 100 px wide, 6 px apart |
-| Effect selector | 568-720 | A pointer knob with the names ECHO and DRIVE; see section 9 of `docs/tube-drive/spec.md` |
+| Effect selector | 568-720 | A pointer knob with the name of each effect; see section 9 of `docs/tube-drive/spec.md` |
 | PLAY | 724-836 | Aligned under the left meter, with an amber lamp that is lit while playing |
 | STOP | 844-956 | Aligned under the right meter |
 

@@ -14,6 +14,9 @@ Before you host it: a private repository
 
 
 
+Your sample ideas are saved for later. Neither is a big job:
+/samples 
+
 
 
 
