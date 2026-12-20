@@ -5,7 +5,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Effect | Page | Documents | Status |
 |---|---|---|---|
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Built; final review pending |
-| Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Approved; phase 1 in progress |
+| Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Phase 1 complete; phase 2 in progress |
 
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
 - `docs/tape-delay/tuning.md` lists sound adjustments the user may want later.

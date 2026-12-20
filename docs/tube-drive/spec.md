@@ -1,6 +1,6 @@
 # Stereo Tube Drive: Specification
 
-Status: approved; phase 1 in progress. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
+Status: approved; phase 1 complete, phase 2 in progress. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
 
 ## 1. Overview
 

@@ -762,6 +762,8 @@ const Core = (() => {
     };
   }
 
+  // ---- Limiter ------------------------------------------------------------
+
   // Unchanged up to 0.7, then bends smoothly and never passes -1 dBFS.
   function limitSample(x) {
     const knee = 0.7;
@@ -981,6 +983,8 @@ const Core = (() => {
     clips.all = all;
     return clips;
   }
+
+  // ---- Exports ------------------------------------------------------------
 
   return {
     PARAMS, PLAYER_PARAMS, CLIP_SECONDS, renderClips, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
@@ -1259,6 +1263,8 @@ const Sound = (() => {
 
     return { input, output };
   }
+
+  // ---- Exports ------------------------------------------------------------
 
   return { createPlayerAudio, createMeterTap, createLimiter, createDelayAudio };
 })();
@@ -1573,8 +1579,8 @@ const Sound = (() => {
   const MODE_ROW_HEIGHT = 20;
   const POWER_TRAVEL = 12;
 
-  function createModeSwitch(zone, store) {
-    const param = Core.PARAMS.mode;
+  function createModeSwitch(zone, store, id) {
+    const param = Core.PARAMS[id];
 
     const group = element('mode');
     group.innerHTML = `
@@ -1591,9 +1597,9 @@ const Sound = (() => {
     zone.append(element('label', param.label), group);
 
     // A lever stops at its ends, so the arrow keys do not wrap around.
-    connectRadios(store, 'mode', param, group, rows, { wrap: false });
-    keepDrawn(store, 'mode', () => {
-      const index = param.options.findIndex((option) => option.value === store.get('mode'));
+    connectRadios(store, id, param, group, rows, { wrap: false });
+    keepDrawn(store, id, () => {
+      const index = param.options.findIndex((option) => option.value === store.get(id));
       lever.style.transform = `translateY(${index * MODE_ROW_HEIGHT}px)`;
     });
   }
@@ -1746,7 +1752,7 @@ const Sound = (() => {
 
   const store = Core.createStore(Core.PARAMS);
 
-  createModeSwitch(document.querySelector('[data-mode]'), store);
+  createModeSwitch(document.querySelector('[data-mode]'), store, 'mode');
   for (const zone of document.querySelectorAll('[data-knob]')) {
     createKnob(zone, store, zone.dataset.knob);
   }

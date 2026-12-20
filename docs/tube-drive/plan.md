@@ -20,7 +20,7 @@ Each page is complete in itself, so shared code exists twice. A test compares th
 
 ## Phases
 
-### Phase 1: Panel and controls
+### Phase 1: Panel and controls (complete)
 - **Build:** `tube-drive.html` from the delay's shared parts, with the new parameters, zones, lettering and an unlit tube window. Two small changes to the delay page, with no visible effect, let both pages share code: the lever accepts any parameter, and the limiter curve gets its own section. The player works, but the sound is still clean.
 - **Test:** parameter and scaling tests, the shared-code test, every input method, and screenshots at 700, 1000 and 2000 px wide.
 - **Your review:** the name, the layout and the tube window.
