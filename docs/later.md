@@ -1,0 +1,22 @@
+# Ideas for later
+
+Parked by the user on 2026-12-19, to pick up after the current effect or the next one. Nothing here is designed or approved yet.
+
+## Sample combinations
+**Wanted:** play any combination of samples, such as guitar and keys together.
+
+- The clips are already the same length, key and tempo, and follow one clock, so they can play together.
+- The sample keys would change from "one at a time" to "any number down". ALL could press or release all three.
+- Each clip peaks at -10 dBFS, so combinations need a level correction, as the ALL clip has now.
+- Touches the shared sample player, so the change goes into every page.
+
+## Settings per sample
+**Wanted:** adjust the knobs for one sample, press a SET key to keep them, then choose another sample and give it its own settings.
+
+Decide first:
+1. When several samples play together, should each go through the effect with its own settings at the same time? That needs one copy of the effect per sample, which the current design allows (each effect has one input and one output). The alternative is simpler: selecting a sample only recalls its settings, and everything playing shares one set.
+2. With several samples selected, which one do the knobs show and change?
+3. Should settings survive switching effects or reloading the page? The specs currently rule out saved state.
+4. Where does SET go? The player has little free space left beside the effect selector.
+
+Do combinations first, because settings per sample depends on how they work.

@@ -446,11 +446,44 @@ body {
 .key .lamp::after { transition-duration: 120ms; }
 .key[aria-pressed="true"] .lamp::after { opacity: 1; }
 
+/* ---- Effect selector: a pointer knob that turns to the name of the current effect ---- */
+.selector {
+  position: absolute;
+  left: 568px;
+  top: 0;
+  width: 152px;
+  height: 72px;
+}
+.selector svg {
+  position: absolute;
+  left: 52px;
+  top: 16px;
+  overflow: visible;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.selector-pointer { transition: transform 120ms ease-out; }
+.selector-head { fill: url(#knob-cap); stroke: url(#knob-rim); }
+.selector-line { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.selector a {
+  position: absolute;
+  padding: 7px 5px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  color: var(--ink-dim);
+  text-decoration: none;
+}
+.selector a[aria-current] { color: var(--ink); }
+.selector a:focus { outline: none; }
+.selector a:focus-visible { outline: 2px solid var(--ink); outline-offset: -1px; }
+
+/* ---- Reduced motion ---- */
 @media (prefers-reduced-motion: reduce) {
   .panel,
   .panel.lit { --fade: 0s; }
   .switch-lever,
   .key-cap,
+  .selector-pointer,
   .key .lamp::after,
   .meter .lamp::after { transition: none; }
 }
@@ -496,7 +529,7 @@ body {
 
 <div class="stage">
   <main class="rack">
-  <section class="panel" data-effect aria-label="Amber Echo">
+  <section class="panel" data-effect="echo" aria-label="Amber Echo">
     <div class="faceplate"></div>
     <div class="screw" style="top: 30px; --turn: 28deg"></div>
     <div class="screw" style="top: 130px; --turn: 112deg"></div>
@@ -1752,6 +1785,74 @@ const Sound = (() => {
     panel.append(group, play, stop);
   }
 
+  // ---- Effect selector ----------------------------------------------------
+
+  // Each effect is its own page. `angle` is where its name sits around the knob.
+  const EFFECTS = [
+    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: -50 },
+    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: 50 },
+  ];
+  const SELECTOR_CENTER = { x: 76, y: 40 };
+  const SELECTOR_TURN = 130; // ms, so the knob is seen to turn before the page changes
+
+  function createEffectSelector(panel, currentId, leave) {
+    const current = EFFECTS.findIndex((effect) => effect.id === currentId);
+    const selector = document.createElement('nav');
+    selector.className = 'selector';
+    selector.setAttribute('aria-label', 'Effect');
+    const ticks = EFFECTS.map(({ angle }) =>
+      `<line class="knob-tick" y1="-20" y2="-23" transform="rotate(${angle})"/>`).join('');
+    selector.innerHTML = `
+      <svg viewBox="-24 -24 48 48" width="48" height="48" aria-hidden="true">
+        <circle cy="3" r="18" fill="url(#knob-shadow)"/>
+        <circle r="24" fill="none" pointer-events="all"/>
+        ${ticks}
+        <g class="selector-pointer">
+          <path class="selector-head" d="M-2.2 -18H2.2L6 -8.5A11 11 0 1 1 -6 -8.5Z"/>
+          <path class="selector-line" d="M0 -15.5V-4"/>
+        </g>
+      </svg>`;
+    const pointer = selector.querySelector('.selector-pointer');
+
+    const links = EFFECTS.map(({ label, name, page, angle }, i) => {
+      const link = document.createElement('a');
+      link.href = page;
+      link.textContent = label;
+      link.setAttribute('aria-label', name);
+      if (i === current) link.setAttribute('aria-current', 'page');
+      const a = angle * Math.PI / 180;
+      const x = SELECTOR_CENTER.x + 22 * Math.sin(a);
+      link.style.top = `${SELECTOR_CENTER.y - 27 * Math.cos(a)}px`;
+      if (angle < 0) link.style.right = `${152 - x}px`;
+      else link.style.left = `${x}px`;
+      link.addEventListener('click', (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // new tab
+        event.preventDefault();
+        select(i);
+      });
+      return link;
+    });
+    selector.append(...links);
+    panel.querySelector('.transport').before(selector); // keeps the tab order left to right
+
+    const turnTo = (i) => { pointer.style.transform = `rotate(${EFFECTS[i].angle}deg)`; };
+    turnTo(current);
+
+    function select(i) {
+      if (i === current) return;
+      turnTo(i);
+      leave();
+      setTimeout(() => { location.href = EFFECTS[i].page; }, SELECTOR_TURN);
+    }
+
+    // Like a real selector, the knob clicks round to the next position.
+    selector.querySelector('svg').addEventListener('click', () =>
+      select((current + 1) % EFFECTS.length));
+
+    // Coming back with the browser's Back button can show this page as it was left.
+    addEventListener('pageshow', () => turnTo(current));
+  }
+
   // ---- Startup ------------------------------------------------------------
 
   const store = Core.createStore(Core.PARAMS);
@@ -1771,7 +1872,9 @@ const Sound = (() => {
   createPowerSwitch(document.querySelector('[data-power]'), store, panel);
 
   const playerStore = Core.createStore(Core.PLAYER_PARAMS);
-  createPlayerPanel(document.querySelector('.player'), playerStore);
+  const playerPanel = document.querySelector('.player');
+  createPlayerPanel(playerPanel, playerStore);
+  createEffectSelector(playerPanel, panel.dataset.effect, () => playerStore.set('playing', false));
 
   let meterTap = null; // exists once sound has started
   Sound.createPlayerAudio(playerStore, (context, output) => {

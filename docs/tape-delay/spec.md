@@ -149,7 +149,7 @@ Amber is reserved for meters and lamps. Everything else stays brown, black, crea
 ### Accessibility
 - Knobs use `role="slider"` with a label, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, and `aria-valuetext` including units, such as "350 milliseconds".
 - The mode switch is a radio group, with "Ping-Pong" as the full name of the PING position. POWER uses `role="switch"`.
-- Tab order is POWER, IN, TIME, MODE, FEEDBACK, TAPE AGE, TONE, MIX, OUT, sample keys, PLAY, STOP. Readouts are not separate tab stops.
+- Tab order is POWER, IN, TIME, MODE, FEEDBACK, TAPE AGE, TONE, MIX, OUT, sample keys, effect selector, PLAY, STOP. Readouts are not separate tab stops.
 - Keyboard focus shows a 2 px `--ink` outline with a 2 px gap.
 - The meters are hidden from assistive technology, because they only repeat what can be heard.
 - When reduced motion is requested: needle time constant becomes 2 s, peak lamp hold becomes 2.5 s so it does not flash, and light fades are instant.
@@ -246,7 +246,7 @@ A second rack unit sits directly below the delay, 4 px apart. It is 1000 x 72 px
 |---|---|---|
 | `SAMPLE PLAYER` | 54-150 | Brand lettering, 10 px |
 | Sample keys | 150-568 | DRUMS, GUITAR, KEYS, ALL; 100 px wide, 6 px apart |
-| Open space | 568-720 | Plain metal for now; reserved for an effect selector |
+| Effect selector | 568-720 | A pointer knob with the names ECHO and DRIVE; see section 9 of `docs/tube-drive/spec.md` |
 | PLAY | 724-836 | Aligned under the left meter, with an amber lamp that is lit while playing |
 | STOP | 844-956 | Aligned under the right meter |
 
@@ -258,8 +258,7 @@ More effect panels are planned, so the player is a shared unit and not part of t
 
 - The player has its own parameters and store, separate from the delay's. It knows nothing about any particular effect.
 - Each effect is self-contained: its parameters, its 1000 x 160 px panel, and an audio part with one input and one output. The player connects its clip to that input.
-- When a second effect exists, an effect selector joins the sample keys on the player, in the reserved space. With only the delay, no selector is shown. The rack shows one effect at a time, and the selector swaps it.
-- Building other effects or the selector is out of scope for now. Each effect is its own HTML page. The selector is proposed in section 9 of `docs/tube-drive/spec.md`.
+- The rack shows one effect at a time, and each effect is its own HTML page. The effect selector on the player switches between them.
 
 ### Player parameters
 

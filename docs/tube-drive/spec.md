@@ -1,6 +1,6 @@
 # Stereo Tube Drive: Specification
 
-Status: approved; phases 1 and 2 complete. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
+Status: approved; phases 1-3 complete. Working product name: **HOT BOTTLE** ("bottle" is old slang for a tube).
 
 ## 1. Overview
 
@@ -80,7 +80,7 @@ Section 5 of the delay's spec applies in full: the same dragging, wheel, keys, t
 
 - VOICE works like MODE. Its positions are announced as "Warm", "Crunch" and "Fuzz".
 - LOW CUT is announced in hertz, such as "80 hertz", and accepts `80`, `80 Hz` or `80hz`.
-- Tab order is POWER, DRIVE, VOICE, BIAS, LOW CUT, TONE, MIX, OUT, sample keys, ECHO, DRIVE, PLAY, STOP.
+- Tab order is POWER, DRIVE, VOICE, BIAS, LOW CUT, TONE, MIX, OUT, sample keys, ECHO, DRIVE (the effect selector), PLAY, STOP.
 - The tubes, like the meters, are hidden from assistive technology.
 
 ## 6. Meters
@@ -98,6 +98,7 @@ The same two meters as the delay, with the same scale, movement and peak lamps. 
 | `VOICES`, `shapeSample` | How hard each voice is pushed, its bias range and its distortion curve |
 | `voiceLoudness` | Estimates how much louder a voice gets, so the level can be corrected |
 | `createDriveAudio` | The effect: one input, one output, and the levels for the tubes |
+| `createEffectSelector` | The selector knob; shared by both pages |
 | `createTubes` | Draws the tube window; accepts a brightness for each side |
 
 ## 8. Acceptance criteria
@@ -116,7 +117,7 @@ The same two meters as the delay, with the same scale, movement and peak lamps. 
 - [ ] Output stays below 0 dBFS at any setting, with no clicks when controls or power change.
 
 ### Delivery
-- [ ] ECHO and DRIVE switch pages from disk, and the delay passes all its earlier checks.
+- [ ] The selector knob and its names switch pages from disk, by mouse and keyboard, and the delay passes all its earlier checks.
 - [ ] No console errors or network requests, at 60 fps, in Chrome.
 - [ ] Later: the same in Firefox and Safari.
 
@@ -145,9 +146,11 @@ Signal path: low cut, drive and voice, removal of any constant offset, tone, mix
 
 ### Switching effects
 
-The player's open space (x = 568-720) gets two keys, ECHO and DRIVE, on both pages. Each is 64 px wide, 6 px apart, at x = 579-713, in the same style as the sample keys. The current effect's key stays down.
+A selector knob sits in the player's open space (x = 568-720), the same on both pages. It is a small "chicken-head" pointer knob, so it is not mistaken for a value knob. Its names, ECHO and DRIVE, sit at 50 degrees either side of the top, and the pointer aims at the current effect.
 
-- They are links between `index.html` and `tube-drive.html`, so they work from disk and online.
-- Switching loads the other page: the sound stops and settings return to their defaults.
-- In tab order they sit between the sample keys and PLAY.
-- This is the only change to the delay page. There is room for two effects; a third needs a new arrangement.
+- Clicking the knob turns it to the next effect. Clicking a name goes straight to it.
+- The knob turns for about 130 ms, then the other page opens. With reduced motion requested, it moves at once.
+- Each effect is its own page (`index.html`, `tube-drive.html`), so switching stops the sound and returns settings to their defaults.
+- The names are ordinary links, so they work by keyboard and from disk. The knob itself is for the mouse and touch only.
+- In tab order the names sit between the sample keys and PLAY.
+- This is the only visible change to the delay page. More effects can be added around the knob.

@@ -30,15 +30,17 @@ Each page is complete in itself, so shared code exists twice. A test compares th
 - **Test:** harmonics, loudness across DRIVE, MIX at 50%, worst-case level, and clicks with live sound.
 - **Your review:** play every clip through each voice. Expect a round of adjustment by ear.
 
-### Phase 3: Glowing tubes
+### Phase 3: Effect selector (complete)
+Moved ahead of the tubes, and changed from two keys to a knob, at the user's request.
+- **Build:** the selector knob on both pages.
+- **Test:** switching by knob, name, keyboard and the Back button, from disk, and the delay's earlier checks.
+- **Your review:** the look and feel of the knob.
+
+### Phase 4: Glowing tubes and acceptance
 - **Build:** tube glow that follows each side, warm-up, power off and reduced motion.
 - **Test:** GUITAR lights the left tube more and KEYS the right; both rest in silence; 60 fps while dragging.
-- **Your review:** the strength and movement of the glow.
-
-### Phase 4: Effect keys and acceptance
-- **Build:** ECHO and DRIVE keys on both pages, then fixes from the full checklist.
-- **Test:** section 8 of the spec, plus all the delay's earlier checks, in Chrome. Firefox and Safari follow later.
-- **Your review:** the finished pair.
+- Then the full checklist: section 8 of the spec, plus all the delay's earlier checks, in Chrome. Firefox and Safari follow later.
+- **Your review:** the strength and movement of the glow, and the finished pair.
 
 ## Risks
 

@@ -5,11 +5,12 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Effect | Page | Documents | Status |
 |---|---|---|---|
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Built; final review pending |
-| Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Phases 1-2 complete |
+| Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Phases 1-3 complete |
 
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
 - `docs/tape-delay/tuning.md` lists sound adjustments the user may want later.
 - Section numbers match across specs. A later effect's spec lists only what differs from the delay's.
+- `docs/later.md`: parked ideas. `/samples` picks up the sample combinations and settings work.
 - `tests/`: logic tests for each page's `core` script.
 
 ## Commands
@@ -31,7 +32,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 ## Architecture
 - `<script id="core">` defines `Core`: `PARAMS`, scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, `renderClips`, and the effect's own settings. It never touches the page; the tests extract it by `id` and run it in Node.
 - `<script id="audio">` defines `Sound`: `createPlayerAudio`, `createMeterTap`, `createLimiter`, and the effect. It uses stores and Web Audio, never the page. Each effect has one input and one output.
-- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`.
+- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, `createEffectSelector`. To add an effect, add it to `EFFECTS` in every page.
 - Schedule every audio change slightly ahead (`LEAD`, `CLIP_LEAD`); Firefox clicks otherwise. Check clicks with live sound, not only offline renders.
 - The sample player is shared by all effects and must not know about any of them. It has its own `PLAYER_PARAMS` and store. Each page shows one effect.
 - `PARAMS` is the only source of the effect's labels, ranges, defaults, steps, tapers, units and ticks.
