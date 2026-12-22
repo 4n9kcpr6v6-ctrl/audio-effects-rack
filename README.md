@@ -66,4 +66,4 @@ Next is a single rack page where all three effects can play together, each with 
 
 ## Contact
 
-Made by Paul Yorde.
+Made by Paul Yorde. Find me on [LinkedIn](https://www.linkedin.com/in/paulyorde/).
