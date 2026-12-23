@@ -3,6 +3,8 @@
 Parked by the user on 2026-12-19, to pick up after the current effect or the next one. Nothing here is approved yet; where a design exists, its folder is named.
 
 ## Sample combinations
+Now part of the 24-sample player being discussed from 2026-12-23: see `docs/sample-player/notes.md`.
+
 **Wanted:** play any combination of samples, such as guitar and keys together.
 
 - The clips are already the same length, key and tempo, and follow one clock, so they can play together.
