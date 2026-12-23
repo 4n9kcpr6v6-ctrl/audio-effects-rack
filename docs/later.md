@@ -24,7 +24,10 @@ Decide first:
 Do combinations first, because settings per sample depends on how they work.
 
 ## Effects that stay on together
-Drafted on 2026-12-20 in `docs/rack/`, then parked again before approval. On 2026-12-23 the user decided to keep a separate page for each effect and keep settings between them instead, so that draft needs rewriting. `/chain` picks it up.
+Drafted on 2026-12-20 in `docs/rack/`, then parked again before approval. On 2026-12-23 the user decided to keep a separate page for each effect and keep settings between them instead, so that draft needs rewriting. Later that day they agreed the design in `docs/sample-player/notes.md`: an on/off lamp per effect, and every effect that is on plays on any page. `/chain` picks it up.
 
 ## Presets in a database
 Specified on 2026-12-23 in `docs/presets/`, with kept settings between pages. Awaiting approval.
+
+## Three more effects
+Being discussed from 2026-12-23: a digital delay, a graphic EQ and a digitizer. Notes in `docs/new-effects/notes.md`.

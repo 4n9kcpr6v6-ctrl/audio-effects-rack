@@ -11,6 +11,6 @@ Shared rules are in the root `CLAUDE.md`. These apply to kept settings, the pres
 - Every query and mutation is limited to the visitor in `X-Visitor-Id`.
 - Limit checks and writes go in one transaction.
 - Tests use marked visitor IDs and remove their data. Never delete real presets in a test.
-- Loading a preset goes through the store, never straight to the sound, and never changes POWER.
+- Loading a preset goes through the stores, never straight to the sound: the effect's settings and the player's samples. It never changes POWER.
 - Cards are cream paper; amber is still only for lights.
 - Shared page code stays identical in every page.

@@ -48,7 +48,7 @@ Accounts and sign-in, sharing presets with other people, presets that follow a v
 | `name` | 1 to 40 characters, trimmed. Names may repeat |
 | `effect` | `echo`, `drive` or `spring`, or a later effect |
 | `settings` | Every parameter of that effect except POWER, each checked against the effect's `PARAMS` |
-| `sample` | The sample selected when it was saved: `drums`, `guitar`, `keys` or `all` |
+| `samples` | The samples down when it was saved, none up to 5, each with the effects it was routed to. Names are checked against the player's sample list and the effects list |
 | `tags` | 0 to 5 tags, each 1 to 20 characters of lowercase letters, digits and hyphens |
 | `created`, `updated` | Set by the server |
 
@@ -75,12 +75,12 @@ The server enforces every limit. The drawer shows them, but never relies on them
 
 | Area | x range | Contents |
 |---|---|---|
-| Filters | 54-290 | Name search field; sample keys DRUMS, GUITAR, KEYS, ALL (any number down); this browser's tags as small keys; THIS UNIT / ALL UNITS switch |
+| Filters | 54-290 | Name search field; a sample filter matching presets that use any chosen sample (its form depends on the 24-sample player, `docs/sample-player/`); this browser's tags as small keys; THIS UNIT / ALL UNITS switch |
 | Cards | 300-946 | Five card slots, 124 x 196 px each, 6 px apart |
 | Message line | 300-946, along the tray's top edge | Saves left today, and any error or confirmation |
 
 ### A card
-Top to bottom: the preset's name (up to two lines), the unit's name (`AMBER ECHO`), a row of small dials showing each setting's pointer position, the sample and tags, then four small keys: LOAD, EDIT, OVERWRITE, DELETE.
+Top to bottom: the preset's name (up to two lines), the unit's name (`AMBER ECHO`), a row of small dials showing each setting's pointer position, its samples and tags, then four small keys: LOAD, EDIT, OVERWRITE, DELETE.
 
 An empty slot shows a blank card with `SAVE CURRENT SETTINGS`. Pressing it turns the blank card into a form with a name field and a tags field, plus SAVE and CANCEL.
 
@@ -106,10 +106,10 @@ The concept is a **studio recall card file**: engineers used printed sheets with
 ### Cards
 | Action | Result |
 |---|---|
-| LOAD | The preset's settings are applied to the panel, smoothly, as if the knobs were turned quickly. Playback continues |
+| LOAD | The preset's settings are applied to the panel, smoothly, as if the knobs were turned quickly, and the sample keys change to its samples and their routes, in time. Playback continues |
 | OPEN (another unit's card) | The preset becomes that page's kept settings, then that page opens |
 | EDIT | The card becomes a form for its name and tags; SAVE or CANCEL |
-| OVERWRITE | Replaces the card's settings and sample with the current ones. It asks once: the key reads `SURE?` for 3 seconds |
+| OVERWRITE | Replaces the card's settings and samples with the current ones. It asks once: the key reads `SURE?` for 3 seconds |
 | DELETE | Same two-step confirmation, then the card is removed and its slot is empty |
 
 - Loading a preset does not count as a save, and never changes POWER.
@@ -156,19 +156,21 @@ type Preset {
   id: ID!
   name: String!
   effect: String!
-  sample: String!
+  samples: [SampleRoute!]!
   tags: [String!]!
   settings: [Setting!]!
   created: String!
   updated: String!
 }
 type Setting { id: String!, value: String! }
+type SampleRoute { sample: String!, effects: [String!]! }
 type Limits { presets: Int!, maxPresets: Int!, savesLeft: Int!, savesReturnAt: String }
 
 input PresetFilter { effect: String, samples: [String!], tags: [String!], name: String }
 input SettingInput { id: String!, value: String! }
-input PresetInput { name: String!, effect: String!, sample: String!, tags: [String!]!, settings: [SettingInput!]! }
-input PresetEdit { name: String, tags: [String!], sample: String, settings: [SettingInput!] }
+input SampleRouteInput { sample: String!, effects: [String!]! }
+input PresetInput { name: String!, effect: String!, samples: [SampleRouteInput!]!, tags: [String!]!, settings: [SettingInput!]! }
+input PresetEdit { name: String, tags: [String!], samples: [SampleRouteInput!], settings: [SettingInput!] }
 
 type Query {
   presets(filter: PresetFilter): [Preset!]!
@@ -190,7 +192,7 @@ type Mutation {
 ```
 (:Visitor {id, dayStart, daySaves})-[:SAVED]->(:Preset {id, name, settings, created, updated})
 (:Preset)-[:TAGGED]->(:Tag {name})
-(:Preset)-[:MADE_WITH]->(:Sample {name})
+(:Preset)-[:MADE_WITH {effects}]->(:Sample {name})   one link per sample, up to 5; `effects` lists its routes
 (:Preset)-[:FOR]->(:Effect {id})
 (:SiteDay {date, saves})
 ```
@@ -214,7 +216,8 @@ type Mutation {
 
 ### Presets
 - [ ] Save, browse, load, edit, overwrite and delete work for all three effects.
-- [ ] Filtering by name, sample and tags works, alone and together.
+- [ ] Filtering by name, samples and tags works, alone and together.
+- [ ] Loading a preset sets its samples, their routes and its knobs, without clicks.
 - [ ] A 6th preset and a 6th save in one day are refused, by the server as well as the drawer.
 - [ ] Another browser, with a different ID, cannot see or change these presets.
 - [ ] Invalid input is refused by the server even when sent without the page.
