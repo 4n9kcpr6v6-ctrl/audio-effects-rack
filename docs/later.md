@@ -36,3 +36,6 @@ Decide first:
 2. How tall is the new unit, and does the rack's fixed size (now 1000 x 354 px, scaled by `fitPanel`) grow to fit it?
 3. What goes in the freed space on each panel, and do QUARTZ LINE, SLIDE RULE and BIT DUST (`docs/new-effects/notes.md`) follow the new layout? Their notes place parts in the meter area today.
 4. When it fits the roadmap: before the three new effects, so they are built once in the new layout, would save rework.
+
+## Effect selector knob: a slight glitch
+Noted on 2026-12-23, after phase 2 of the sample player: the user saw a slight glitch in the new effect selector knob, to adjust later. Ask what it looked like and when it happens (clicking the knob, clicking a name, the arrow keys, coming Back, or a lamp) before changing anything.

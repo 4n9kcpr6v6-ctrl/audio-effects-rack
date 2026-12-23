@@ -8,7 +8,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
 | Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Kept settings complete; presets come at step 7 of the roadmap |
-| 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Approved; not started |
+| 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Player and selector complete (phases 1-2); effects together and routing next (phases 3-4) |
 | QUARTZ LINE, SLIDE RULE, BIT DUST | new pages | `docs/new-effects/notes.md` | Designed; specs written when each starts |
 
 - `docs/roadmap.md`: the order in which the planned work is built.
@@ -51,7 +51,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 - `frame` is the only animation loop: it draws changed controls, reads the sound levels and moves the needles.
 
 ## Layout and look
-- Fixed design size: a 1000 x 160 px effect unit above a 1000 x 72 px sample player. `fitPanel` scales the whole rack from 0.75 to 2; below 750 px the page scrolls sideways. No breakpoints.
+- Fixed design size: a 1000 x 160 px effect unit above a 1000 x 190 px sample player. `fitPanel` scales the whole rack from 0.75 to 2; below 750 px the page scrolls sideways. No breakpoints.
 - Zones are set with `--x` and `--w`, and knob diameter with `--d`. Exact positions are in section 3 of each spec.
 - Use the `:root` color tokens. Amber is only for things that light up (meters, lamps, tubes); everything else is brown, black, cream or steel.
 - Let the lit parts be the bold element. Keep everything else quiet: no bounce and no hover effects, except the readout underline.

@@ -1,6 +1,6 @@
 # Sample Player, Effects Together and Routing: Specification
 
-Status: approved on 2026-12-23; not started (step 2 of `docs/roadmap.md`). Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
+Status: approved on 2026-12-23; phases 1-2 complete (step 2 of `docs/roadmap.md`), phases 3-4 next (step 3). Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
 
 ## 1. Overview
 
