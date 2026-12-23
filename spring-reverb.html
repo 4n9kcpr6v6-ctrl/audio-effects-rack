@@ -508,15 +508,15 @@ body {
 /* ---- Effect selector: a pointer knob that turns to the name of the current effect ---- */
 .selector {
   position: absolute;
-  left: 603px;
-  top: 59px;
-  width: 152px;
-  height: 72px;
+  left: 572px;
+  top: 0;
+  width: 214px;
+  height: 190px;
 }
 .selector svg {
   position: absolute;
-  left: 52px;
-  top: 16px;
+  left: 65px;
+  top: 53px;
   overflow: visible;
   border-radius: 50%;
   cursor: pointer;
@@ -528,13 +528,41 @@ body {
   position: absolute;
   padding: 7px 5px;
   border-radius: 2px;
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%);
   color: var(--ink-dim);
   text-decoration: none;
+  white-space: nowrap;
 }
-.selector a[aria-current] { color: var(--ink); }
+.selector a[aria-checked="true"] { color: var(--ink); }
 .selector a:focus { outline: none; }
 .selector a:focus-visible { outline: 2px solid var(--ink); outline-offset: -1px; }
+/* Where an effect still to come will go. */
+.selector-dot {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--ink-dim);
+}
+/* On/off lamps: an 8 px lamp in an 18 px click area. They light like POWER. */
+.selector-lamp {
+  --fade: 400ms;
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.selector-lamp[aria-checked="true"] { --fade: 1.2s; }
+.selector-lamp .lamp { left: 5px; top: 5px; width: 8px; height: 8px; }
+.selector-lamp[aria-checked="true"] .lamp::after { opacity: 1; }
+.selector-lamp:focus { outline: none; }
+.selector-lamp:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
 
 /* ---- Reduced motion ---- */
 @media (prefers-reduced-motion: reduce) {
@@ -543,6 +571,7 @@ body {
   .switch-lever,
   .key-cap,
   .selector-pointer,
+  .selector-lamp .lamp::after,
   .key .lamp::after,
   .meter .lamp::after { transition: none; }
 }
@@ -1766,6 +1795,45 @@ const Sound = (() => {
       timer = setTimeout(save, SAVE_AFTER);
     });
     addEventListener('pagehide', () => { if (timer !== null) save(); });
+    // Another tab may change these settings, for example with a selector lamp.
+    addEventListener('storage', (event) => {
+      if (event.key === key) Core.restore(Core.PARAMS, store, event.newValue);
+    });
+  }
+
+  // Another effect's on/off setting, read from and written to its kept settings, so its
+  // selector lamp works on any page. Returns a store that holds only `power`.
+  function createKeptPower(effectId) {
+    const key = `rack:settings:${effectId}`;
+    const params = { power: Core.PARAMS.power };
+    const store = Core.createStore(params);
+    const read = () => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    };
+    Core.restore(params, store, read());
+    store.subscribe(() => {
+      let saved = null;
+      try {
+        saved = JSON.parse(read());
+      } catch {
+        // Damaged: start again with just this setting.
+      }
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
+      saved.power = store.get('power');
+      try {
+        localStorage.setItem(key, JSON.stringify(saved));
+      } catch {
+        // Nothing to do: the setting simply isn't remembered.
+      }
+    });
+    addEventListener('storage', (event) => {
+      if (event.key === key) Core.restore(params, store, event.newValue);
+    });
+    return store;
   }
 
   // ---- Panel scaling ------------------------------------------------------
@@ -2393,26 +2461,44 @@ const Sound = (() => {
 
   // ---- Effect selector ----------------------------------------------------
 
-  // Each effect is its own page. `angle` is where its name sits around the knob.
+  // Every effect, in signal order, which is also clockwise round the selector from bottom
+  // left. Each built effect is its own page; the others show a dot, and the knob skips them.
   const EFFECTS = [
-    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: -70 },
-    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: 0 },
-    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 70 },
+    { id: 'eq', label: 'EQ', name: 'Graphic equalizer', page: null, angle: -150 },
+    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90 },
+    { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30 },
+    { id: 'delay', label: 'DELAY', name: 'Digital delay', page: null, angle: 30 },
+    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90 },
+    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150 },
   ];
-  const SELECTOR_CENTER = { x: 76, y: 40 };
-  const SELECTOR_TURN = 130; // ms, so the knob is seen to turn before the page changes
+  const BUILT = EFFECTS.filter((effect) => effect.page);
+  const SELECTOR_CENTER = { x: 107, y: 95 }; // in the selector's zone
+  const SELECTOR_NAMES = 60;   // px from the center to the middle of each name
+  const SELECTOR_LAMP_GAP = 5; // px from the edge of a name's box to the middle of its lamp
+  const SELECTOR_TURN = 130;   // ms, so the knob is seen to turn before the page changes
+  const FOCUS_SELECTOR = 'rack:focus-selector'; // keeps keyboard focus across the page change
 
-  function createEffectSelector(panel, currentId, leave) {
-    const current = EFFECTS.findIndex((effect) => effect.id === currentId);
+  const selectorPoint = (angle, radius) => {
+    const a = angle * Math.PI / 180;
+    return { x: SELECTOR_CENTER.x + radius * Math.sin(a), y: SELECTOR_CENTER.y - radius * Math.cos(a) };
+  };
+
+  // Degrees between two directions, the short way round.
+  const turnBetween = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+
+  // `store` is this page's effect; the others' on/off settings come from their kept settings.
+  // `leave` runs before the page changes.
+  function createEffectSelector(panel, currentId, store, leave) {
+    const current = BUILT.findIndex((effect) => effect.id === currentId);
     const selector = document.createElement('nav');
     selector.className = 'selector';
-    selector.setAttribute('aria-label', 'Effect');
-    const ticks = EFFECTS.map(({ angle }) =>
-      `<line class="knob-tick" y1="-20" y2="-23" transform="rotate(${angle})"/>`).join('');
+    selector.setAttribute('aria-label', 'Effects');
+    const ticks = BUILT.map(({ angle }) =>
+      `<line class="knob-tick" y1="-20.5" y2="-22" transform="rotate(${angle})"/>`).join('');
     selector.innerHTML = `
-      <svg viewBox="-24 -24 48 48" width="48" height="48" aria-hidden="true">
+      <svg viewBox="-24 -24 48 48" width="84" height="84" aria-hidden="true">
         <circle cy="3" r="18" fill="url(#knob-shadow)"/>
-        <circle r="24" fill="none" pointer-events="all"/>
+        <circle r="22" fill="none" pointer-events="all"/>
         ${ticks}
         <g class="selector-pointer">
           <path class="selector-head" d="M-2.2 -18H2.2L6 -8.5A11 11 0 1 1 -6 -8.5Z"/>
@@ -2421,19 +2507,30 @@ const Sound = (() => {
       </svg>`;
     const pointer = selector.querySelector('.selector-pointer');
 
-    const links = EFFECTS.map(({ label, name, page, angle }, i) => {
+    // Effects still to come: a printed dot where the name will go.
+    for (const { angle } of EFFECTS.filter((effect) => !effect.page)) {
+      const dot = element('selector-dot');
+      const { x, y } = selectorPoint(angle, SELECTOR_NAMES);
+      dot.style.left = `${x}px`;
+      dot.style.top = `${y}px`;
+      selector.append(dot);
+    }
+
+    // The names: a radio group with one tab stop, where choosing opens the effect's page.
+    const group = element('selector-names');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', 'Effect page');
+    const links = BUILT.map(({ label, name, page, angle }, i) => {
       const link = document.createElement('a');
       link.href = page;
       link.textContent = label;
+      link.setAttribute('role', 'radio');
       link.setAttribute('aria-label', name);
-      if (i === current) link.setAttribute('aria-current', 'page');
-      const a = angle * Math.PI / 180;
-      const x = SELECTOR_CENTER.x + 22 * Math.sin(a);
-      const distance = angle === 0 ? 31 : 27; // a name above its tick needs more room
-      link.style.top = `${SELECTOR_CENTER.y - distance * Math.cos(a)}px`;
-      if (angle < 0) link.style.right = `${152 - x}px`;
-      else link.style.left = `${x}px`;
-      if (angle === 0) link.style.transform = 'translate(-50%, -50%)';
+      link.setAttribute('aria-checked', i === current);
+      link.tabIndex = i === current ? 0 : -1;
+      const { x, y } = selectorPoint(angle, SELECTOR_NAMES);
+      link.style.left = `${x}px`;
+      link.style.top = `${y}px`;
       link.addEventListener('click', (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // new tab
         event.preventDefault();
@@ -2441,28 +2538,80 @@ const Sound = (() => {
       });
       return link;
     });
-    selector.append(...links);
+    group.append(...links);
+
+    group.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === ' ') {
+        event.preventDefault();
+        return;
+      }
+      const move = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+      if (!move) return;
+      event.preventDefault();
+      const next = (current + move + BUILT.length) % BUILT.length;
+      links[next].focus();
+      select(next, true);
+    });
+
+    // The on/off lamps, each beside its name on the outer side. The same setting as POWER.
+    const lamps = BUILT.map(({ id, name }) => {
+      const lamp = document.createElement('button');
+      lamp.type = 'button';
+      lamp.className = 'selector-lamp';
+      lamp.setAttribute('role', 'switch');
+      lamp.setAttribute('aria-label', `${name} on`);
+      lamp.append(element('lamp'));
+      const power = id === currentId ? store : createKeptPower(id);
+      keepDrawn(power, 'power', () => lamp.setAttribute('aria-checked', power.get('power')));
+      lamp.addEventListener('click', () => power.set('power', !power.get('power')));
+      return lamp;
+    });
+
+    selector.append(group, ...lamps);
     panel.querySelector('.transport').before(selector); // keeps the tab order left to right
 
-    const turnTo = (i) => { pointer.style.transform = `rotate(${EFFECTS[i].angle}deg)`; };
+    // Placed once the names have their width. Nothing moves after this.
+    BUILT.forEach(({ angle }, i) => {
+      const { x, y } = selectorPoint(angle, SELECTOR_NAMES);
+      const side = angle < 0 ? -1 : 1;
+      const reach = links[i].offsetWidth / 2 + SELECTOR_LAMP_GAP;
+      lamps[i].style.left = `${x + side * reach}px`;
+      lamps[i].style.top = `${y}px`;
+    });
+
+    const turnTo = (i) => { pointer.style.transform = `rotate(${BUILT[i].angle}deg)`; };
     turnTo(current);
 
-    function select(i) {
+    function select(i, byKeyboard = false) {
       if (i === current) return;
       turnTo(i);
       leave();
-      setTimeout(() => { location.href = EFFECTS[i].page; }, SELECTOR_TURN);
+      if (byKeyboard) {
+        try { sessionStorage.setItem(FOCUS_SELECTOR, '1'); } catch { /* focus starts at the top */ }
+      }
+      setTimeout(() => { location.href = BUILT[i].page; }, SELECTOR_TURN);
     }
 
-    // The knob turns towards the cursor: to the effect nearest in direction from its center.
+    // The knob turns towards the cursor: to the built effect nearest in direction.
     selector.querySelector('svg').addEventListener('click', (event) => {
       const box = event.currentTarget.getBoundingClientRect();
       const right = event.clientX - (box.left + box.width / 2);
       const up = box.top + box.height / 2 - event.clientY;
       const direction = Math.atan2(right, up) * 180 / Math.PI; // 0 is straight up
-      const distances = EFFECTS.map(({ angle }) => Math.abs(angle - direction));
+      const distances = BUILT.map(({ angle }) => turnBetween(angle, direction));
       select(distances.indexOf(Math.min(...distances)));
     });
+
+    // Arrived by the arrow keys: keep the focus on the selector.
+    try {
+      if (sessionStorage.getItem(FOCUS_SELECTOR)) {
+        sessionStorage.removeItem(FOCUS_SELECTOR);
+        links[current].focus();
+      }
+    } catch {
+      // Nothing to do.
+    }
 
     // Coming back with the browser's Back button can show this page as it was left.
     addEventListener('pageshow', () => turnTo(current));
@@ -2492,7 +2641,8 @@ const Sound = (() => {
   const playerStore = Core.createStore(Core.PLAYER_PARAMS);
   const playerPanel = document.querySelector('.player');
   createPlayerPanel(playerPanel, playerStore);
-  createEffectSelector(playerPanel, panel.dataset.effect, () => playerStore.set('playing', false));
+  createEffectSelector(playerPanel, panel.dataset.effect, store,
+  () => playerStore.set('playing', false));
 
   let meterTap = null; // these exist once sound has started
   let springTap = null;

@@ -56,6 +56,8 @@ for (const name of others) {
 
 test('every page names itself in the effect selector', () => {
   const entries = [...first.matchAll(/\{ id: '(\w+)', label: .*?page: '([\w.-]+)'/g)];
-  assert.deepEqual(entries.map(([, , page]) => page), ['index.html', ...others]);
+  assert.deepEqual(entries.map(([, , page]) => page).sort(), ['index.html', ...others].sort());
+  // Effects still to come have no page yet.
+  assert.equal([...first.matchAll(/\{ id: '\w+', label: .*?page: null/g)].length, 3);
   for (const [, id, page] of entries) assert.match(read(page), new RegExp(`data-effect="${id}"`));
 });

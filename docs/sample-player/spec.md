@@ -80,7 +80,7 @@ In the effect order, clockwise from bottom left, so the dial reads like the sign
 | 90° | ECHO | yes |
 | 150° | SPRING | yes |
 
-- Names sit about 58 px from the centre, outside the knob, with their on/off lamp on the outer side.
+- Names sit 60 px from the centre, outside the knob, with their on/off lamp on the outer side (left of names on the left, right of names on the right).
 - A position whose effect is not built yet shows a small printed dot instead of a name, and the knob skips it.
 
 ## 4. Visual design
@@ -103,6 +103,8 @@ In the effect order, clockwise from bottom left, so the dial reads like the sign
 - Clicking a name, or the side of the knob nearest a name, opens that effect's page. Clicking where the knob already points does nothing.
 - Clicking a lamp switches that effect on or off without changing page. It is the same setting as that panel's POWER.
 - The names are a radio group with one tab stop and the arrow keys. Each lamp is a switch, named "Echo on" for example.
+- An arrow key opens the next or previous built effect's page, wrapping round, and the focus is back on the selector when the new page opens.
+- On every page, a lamp for another effect reads and writes that effect's kept settings, so it matches POWER on that effect's page. Pages open in other tabs follow the change.
 
 ### Transport
 - PLAY and STOP work as now.

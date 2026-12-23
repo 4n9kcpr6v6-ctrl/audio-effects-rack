@@ -27,3 +27,12 @@ Designed on 2026-12-23: QUARTZ LINE (digital delay), SLIDE RULE (graphic EQ) and
 
 ## A Svelte version
 Noted on 2026-12-23, for some time later: build something like this rack in Svelte. No spec yet; one will be written when the user starts it. Until then this project stays plain HTML with no build step, as the root `CLAUDE.md` requires.
+
+## A new panel for the meters, and new effect panel designs
+Noted on 2026-12-23. The VU meters move out of each effect panel into a new rack unit in the empty row above. Each effect panel's design then changes: the user will design what replaces the meter area, and the area to the right of the animated boxes (the tubes and the springs). Talk it through before building.
+
+Decide first:
+1. Does the meter unit show this page's effect, the final mix, or both? Section 6 of `docs/sample-player/spec.md` says each unit's meters measure that unit's output.
+2. How tall is the new unit, and does the rack's fixed size (now 1000 x 354 px, scaled by `fitPanel`) grow to fit it?
+3. What goes in the freed space on each panel, and do QUARTZ LINE, SLIDE RULE and BIT DUST (`docs/new-effects/notes.md`) follow the new layout? Their notes place parts in the meter area today.
+4. When it fits the roadmap: before the three new effects, so they are built once in the new layout, would save rework.
