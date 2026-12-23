@@ -24,3 +24,6 @@ Specified on 2026-12-23 in `docs/presets/`, with kept settings between pages. Aw
 
 ## Three more effects
 Designed on 2026-12-23: QUARTZ LINE (digital delay), SLIDE RULE (graphic EQ) and BIT DUST (digitizer). Notes in `docs/new-effects/notes.md`; order in `docs/roadmap.md`.
+
+## A Svelte version
+Noted on 2026-12-23, for some time later: build something like this rack in Svelte. No spec yet; one will be written when the user starts it. Until then this project stays plain HTML with no build step, as the root `CLAUDE.md` requires.

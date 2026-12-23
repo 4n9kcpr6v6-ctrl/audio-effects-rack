@@ -40,13 +40,13 @@ body {
   flex: none;
   margin: auto;
   width: calc(1000px * var(--scale, 1));
-  height: calc(236px * var(--scale, 1));
+  height: calc(354px * var(--scale, 1));
 }
 
-/* Two units, 4 px apart: the effect (160 px) and the sample player (72 px). */
+/* Two units, 4 px apart: the effect (160 px) and the sample player (190 px). */
 .rack {
   width: 1000px;
-  height: 236px;
+  height: 354px;
   transform: scale(var(--scale, 1));
   transform-origin: 0 0;
 }
@@ -412,13 +412,28 @@ body {
 .panel.lit .spring-light { opacity: 1; }
 
 /* ---- Sample player ---- */
-.player { height: 72px; margin-top: 4px; }
+.player { height: 190px; margin-top: 4px; }
 .player .brand { left: 54px; top: 36px; font-size: 10px; }
+.sample-count {
+  position: absolute;
+  left: 54px;
+  top: 60px;
+  transform: translateY(-50%);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+  transition: color 150ms ease-out;
+}
+.sample-count.refused { color: var(--ink); }
+
+/* Three rows of eight square keys, by family: rhythm, bass and guitar, keys and textures. */
 .sample-keys {
   position: absolute;
   left: 150px;
-  top: 20px;
-  display: flex;
+  top: 18px;
+  display: grid;
+  grid-template-columns: repeat(8, 47px);
   gap: 6px;
 }
 
@@ -462,7 +477,30 @@ body {
 .key:focus { outline: none; }
 .key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-.transport { position: absolute; top: 20px; width: 112px; }
+.key .key-cap { flex-direction: column; gap: 0; }
+.key-cap .lamp { margin-top: 5px; }
+.key-line { line-height: 1.2; }
+.key-line.tight { letter-spacing: -0.02em; }
+.sample-key { width: 47px; height: 47px; }
+.sample-key .key-cap { font-size: 8px; letter-spacing: 0.04em; text-align: center; }
+/* Waiting for its recording: flat and dim, and it does not move. */
+.sample-key[aria-disabled="true"] { color: rgb(181 167 138 / 0.4); cursor: default; }
+.sample-key[aria-disabled="true"] .key-cap {
+  transform: none;
+  background: linear-gradient(#2a2019, #1c1510);
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.1), 0 3px 0 #1b130e;
+}
+.transport { position: absolute; left: 796px; width: 160px; height: 47px; }
+.transport .key-cap { flex-direction: row; gap: 9px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .key .lamp { position: relative; width: 8px; height: 8px; }
 .key .lamp::after { transition-duration: 120ms; }
 .key[aria-pressed="true"] .lamp::after { opacity: 1; }
@@ -470,8 +508,8 @@ body {
 /* ---- Effect selector: a pointer knob that turns to the name of the current effect ---- */
 .selector {
   position: absolute;
-  left: 568px;
-  top: 0;
+  left: 603px;
+  top: 59px;
   width: 152px;
   height: 72px;
 }
@@ -591,10 +629,10 @@ body {
 
   <section class="panel player" aria-label="Sample player">
     <div class="faceplate"></div>
-    <div class="screw" style="top: 18px; --turn: 64deg"></div>
-    <div class="screw" style="top: 54px; --turn: 150deg"></div>
-    <div class="screw right" style="top: 18px; --turn: 8deg"></div>
-    <div class="screw right" style="top: 54px; --turn: 97deg"></div>
+    <div class="screw" style="top: 30px; --turn: 64deg"></div>
+    <div class="screw" style="top: 160px; --turn: 150deg"></div>
+    <div class="screw right" style="top: 30px; --turn: 8deg"></div>
+    <div class="screw right" style="top: 160px; --turn: 97deg"></div>
     <h2 class="brand">SAMPLE PLAYER</h2>
   </section>
   </main>
@@ -651,19 +689,6 @@ const Core = (() => {
     output: decibels('OUT'),
   };
 
-  // The sample player is a separate unit, shared by every effect.
-  const PLAYER_PARAMS = {
-    sample: {
-      type: 'choice', label: 'SAMPLE', default: 'drums',
-      options: [
-        { value: 'drums', label: 'DRUMS', name: 'Drums' },
-        { value: 'guitar', label: 'GUITAR', name: 'Guitar' },
-        { value: 'keys', label: 'KEYS', name: 'Keys' },
-        { value: 'all', label: 'ALL', name: 'All' },
-      ],
-    },
-    playing: { type: 'switch', label: 'PLAY', default: false },
-  };
 
   // ---- Scaling and formatting (knob parameters) ---------------------------
 
@@ -1038,26 +1063,98 @@ const Core = (() => {
     return Math.sign(x) * (knee + (ceiling - knee) * Math.tanh((size - knee) / (ceiling - knee)));
   }
 
-  // ---- Clips (spec section 9) ---------------------------------------------
+  // ---- Samples (sample player spec section 9) ------------------------------
 
-  // Two bars at 96 BPM in A minor, on a grid of 32 sixteenth notes. Notes that ring past
-  // the end wrap around to the start, so the loop has no seam.
-  const CLIP_SECONDS = 5;
-  const SIXTEENTH = CLIP_SECONDS / 32;
-  const CLIP_PEAK = gain(-10);
+  // The 24 sample keys, three rows by family. `generated` sounds are made in code; the others
+  // are recordings that arrive later in samples.js, and stay disabled until then.
+  const PLAYER_SAMPLES = [
+    ['kick-snare', 'KICK +|SNARE', true],
+    ['hats', 'HI-HATS', true],
+    ['shaker', 'SHAKER', true],
+    ['claps', 'CLAPS', true],
+    ['breakbeat', 'BREAKBEAT'],
+    ['brushes', 'BRUSHES'],
+    ['congas', 'CONGAS'],
+    ['tambourine', 'TAMBOURINE'],
+    ['synth-bass', 'SYNTH|BASS', true],
+    ['picked-guitar', 'PICKED|GUITAR', true],
+    ['electric-bass', 'ELECTRIC|BASS'],
+    ['upright-bass', 'UPRIGHT|BASS'],
+    ['clean-chords', 'CLEAN|CHORDS'],
+    ['funk-guitar', 'FUNK|GUITAR'],
+    ['slide-guitar', 'SLIDE|GUITAR'],
+    ['acoustic', 'ACOUSTIC'],
+    ['e-piano', 'E-PIANO', true],
+    ['pad', 'PAD', true],
+    ['piano', 'PIANO'],
+    ['organ', 'ORGAN'],
+    ['strings', 'STRINGS'],
+    ['brass', 'BRASS'],
+    ['vocal', 'VOCAL'],
+    ['tape-hiss', 'TAPE|HISS'],
+  ].map(([id, label, generated = false]) => {
+    const lines = label.split('|');
+    // Spoken as printed, so voice control finds a key by what it says: KICK + SNARE is "Kick + snare".
+    const words = lines.join(' ');
+    const name = words[0] + words.slice(1).toLowerCase();
+    return { id, lines, name, generated };
+  });
 
-  const KICKS = [[0, 1], [7, 0.55], [10, 0.9], [16, 1], [26, 0.9]]; // [sixteenth, strength]
-  const SNARES = [[4, 1], [12, 1], [20, 1], [28, 1]];
-  const HATS = [[0, 0.6], [2, 1], [4, 0.6], [6, 1], [8, 0.6], [10, 1], [12, 0.6], [14, 1],
-    [16, 0.6], [18, 1], [20, 0.6], [22, 1], [24, 0.6], [25, 0.4], [26, 1]];
-  const GUITAR_NOTES = [ // [sixteenth, MIDI note, length in sixteenths, strength]
+  // The sample player is a separate unit, shared by every effect. Each sample is a switch.
+  const PLAYER_PARAMS = {
+    ...Object.fromEntries(PLAYER_SAMPLES.map(({ id, name }) =>
+      [id, { type: 'switch', label: name, default: false }])),
+    playing: { type: 'switch', label: 'PLAY', default: false },
+  };
+
+  const MAX_SAMPLES = 5;
+
+  const samplesDown = (store) => PLAYER_SAMPLES.filter(({ id }) => store.get(id)).map(({ id }) => id);
+
+  // Different sounds add up in power, so n of them together are as loud as one at 1/sqrt(n).
+  const mixGain = (count) => 1 / Math.sqrt(Math.max(1, count));
+
+  // Four bars at 96 BPM in A minor, on a grid of 64 sixteenth notes. Notes that ring past
+  // the end wrap around to the start, so every loop is seamless.
+  const CLIP_SECONDS = 10;
+  const SIXTEENTH = CLIP_SECONDS / 64;
+  const LOUDNESS = -24;      // every sample is set to this loudness (LUFS, roughly)
+  const LOUDEST_PEAK = gain(-6);
+
+  // Chords: [sixteenth, MIDI notes]. Two bars of A minor, F and G, played twice.
+  const CHORDS = [[0, [57, 60, 64, 67]], [16, [53, 57, 60, 64]], [26, [55, 59, 62, 67]],
+    [32, [57, 60, 64, 67]], [48, [53, 57, 60, 64]], [56, [55, 59, 62, 67]]];
+  const chordAt = (at) => CHORDS.findLast(([start]) => start <= at)[1];
+
+  // Repeats a two-bar pattern over four bars, with a different last bar if given.
+  const fourBars = (pattern, lastBar = null) => [
+    ...pattern, ...pattern.filter(([at]) => !lastBar || at < 16).map(([at, ...rest]) => [at + 32, ...rest]),
+    ...(lastBar ?? []).map(([at, ...rest]) => [at + 48, ...rest]),
+  ];
+
+  const KICKS = fourBars([[0, 1], [7, 0.55], [10, 0.9], [16, 1], [26, 0.9]],
+    [[0, 1], [6, 0.6], [10, 0.9], [11, 0.5]]);
+  const SNARES = fourBars([[4, 1], [12, 1], [20, 1], [28, 1]],
+    [[4, 1], [12, 1], [13, 0.35], [14, 0.6], [15, 0.8]]);
+  const HATS = fourBars([[0, 0.6], [2, 1], [4, 0.6], [6, 1], [8, 0.6], [10, 1], [12, 0.6], [14, 1],
+    [16, 0.6], [18, 1], [20, 0.6], [22, 1], [24, 0.6], [25, 0.4], [26, 1]],
+  [[0, 0.6], [2, 1], [4, 0.6], [6, 1], [8, 0.6], [10, 1], [12, 0.6]]);
+  const OPEN_HATS = [[62, 0.9], [30, 0.6]];
+  const SHAKES = Array.from({ length: 64 }, (_, at) => [at, at % 4 === 2 ? 1 : at % 2 ? 0.45 : 0.7]);
+  const CLAPS = fourBars([[4, 1], [12, 1], [20, 1], [28, 1]], [[4, 1], [12, 1], [14, 0.7]]);
+  const BASS_NOTES = fourBars([ // [sixteenth, MIDI note, length in sixteenths, strength]
+    [0, 33, 3, 1], [3, 45, 1, 0.6], [6, 33, 2, 0.9], [10, 33, 2, 0.8], [12, 40, 2, 0.8], [14, 43, 2, 0.7],
+    [16, 29, 3, 1], [19, 41, 1, 0.6], [22, 29, 2, 0.9], [26, 31, 3, 1], [29, 43, 1, 0.6], [30, 31, 2, 0.8],
+  ], [[0, 29, 3, 1], [3, 41, 1, 0.6], [6, 29, 2, 0.9], [8, 31, 3, 1], [11, 43, 1, 0.6], [12, 35, 2, 0.8],
+    [14, 31, 2, 0.8]]);
+  const GUITAR_NOTES = fourBars([
     [0, 57, 3, 1], [3, 60, 3, 0.8], [6, 64, 3, 0.95], [10, 62, 2, 0.75], [12, 60, 3, 0.8],
     [16, 53, 3, 1], [19, 57, 3, 0.8], [22, 60, 3, 0.85], [25, 64, 4, 0.95],
-  ];
-  const KEYS_CHORDS = [ // [sixteenth, MIDI notes, length in sixteenths, strength]
+  ], [[0, 53, 3, 1], [3, 57, 3, 0.8], [6, 60, 2, 0.85], [8, 62, 3, 0.9], [11, 67, 3, 0.8], [14, 71, 2, 0.7]]);
+  const KEYS_CHORDS = fourBars([ // [sixteenth, MIDI notes, length in sixteenths, strength]
     [0, [57, 64, 67, 72], 5, 1], [10, [57, 64, 67, 72], 2, 0.7],
     [16, [53, 64, 67, 69], 5, 1], [26, [55, 62, 67, 71], 2, 0.7],
-  ];
+  ], [[0, [53, 64, 67, 69], 5, 1], [8, [55, 62, 67, 71], 3, 0.8], [13, [55, 62, 67, 71], 2, 0.6]]);
 
   const midiToHz = (note) => 440 * 2 ** ((note - 69) / 12);
 
@@ -1086,17 +1183,25 @@ const Core = (() => {
     }
   }
 
+  // Fades a sound in and out at its ends, so it never clicks.
+  function edges(sound, sampleRate, attack, release) {
+    const a = Math.max(1, attack * sampleRate);
+    const r = Math.max(1, release * sampleRate);
+    for (let i = 0; i < sound.length; i++) {
+      sound[i] *= Math.min(1, i / a, (sound.length - i) / r);
+    }
+    return sound;
+  }
+
   function kickSound(sampleRate) {
     const sound = new Float32Array(Math.round(0.4 * sampleRate));
     let phase = 0;
     for (let i = 0; i < sound.length; i++) {
       const t = i / sampleRate;
       phase += 2 * Math.PI * (48 + 110 * Math.exp(-t / 0.028)) / sampleRate;
-      const fadeIn = Math.min(1, t / 0.001);
-      const fadeOut = Math.min(1, (0.4 - t) / 0.05);
-      sound[i] = Math.sin(phase) * Math.exp(-t / 0.13) * fadeIn * fadeOut;
+      sound[i] = Math.sin(phase) * Math.exp(-t / 0.13);
     }
-    return sound;
+    return edges(sound, sampleRate, 0.001, 0.05);
   }
 
   function snareSound(sampleRate, noise) {
@@ -1109,28 +1214,43 @@ const Core = (() => {
       low += (white - low) * smoothing;
       const body = Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.05)
         + 0.5 * Math.sin(2 * Math.PI * 330 * t) * Math.exp(-t / 0.035);
-      const fadeOut = Math.min(1, (0.3 - t) / 0.05);
-      sound[i] = (0.5 * body + 0.45 * (white - low) * Math.exp(-t / 0.06)) * fadeOut;
+      sound[i] = 0.5 * body + 0.45 * (white - low) * Math.exp(-t / 0.06);
     }
-    return sound;
+    return edges(sound, sampleRate, 0, 0.05);
   }
 
-  function hatSound(sampleRate, noise) {
-    const sound = new Float32Array(Math.round(0.12 * sampleRate));
-    const smoothing = 1 - Math.exp(-2 * Math.PI * 7000 / sampleRate);
-    let lowA = 0;
-    let lowB = 0;
+  // Noise filtered to a band, shaped by a quick attack and an exponential decay.
+  function noiseBurst(sampleRate, noise, { low, high, attack, decay, seconds }) {
+    const sound = new Float32Array(Math.round(seconds * sampleRate));
+    const lowCut = 1 - Math.exp(-2 * Math.PI * low / sampleRate);
+    const highCut = 1 - Math.exp(-2 * Math.PI * high / sampleRate);
+    let a = 0;
+    let b = 0;
+    let c = 0;
     for (let i = 0; i < sound.length; i++) {
       const t = i / sampleRate;
-      const white = noise();
-      lowA += (white - lowA) * smoothing;
-      const high = white - lowA;
-      lowB += (high - lowB) * smoothing;
-      const fadeIn = Math.min(1, t / 0.0005);
-      const fadeOut = Math.min(1, (0.12 - t) / 0.03);
-      sound[i] = 0.3 * (high - lowB) * Math.exp(-t / 0.025) * fadeIn * fadeOut;
+      b += (noise() - b) * highCut;
+      c += (b - c) * highCut;
+      a += (c - a) * lowCut;
+      sound[i] = (c - a) * Math.min(1, t / attack) * Math.exp(-t / decay);
     }
-    return sound;
+    return edges(sound, sampleRate, 0, Math.min(0.03, seconds / 3));
+  }
+
+  const hatSound = (sampleRate, noise, open = false) => noiseBurst(sampleRate, noise,
+    { low: 7000, high: 16000, attack: 0.0005, decay: open ? 0.12 : 0.025, seconds: open ? 0.4 : 0.12 });
+
+  // A clap is a few hands slightly apart, then the room.
+  function clapSound(sampleRate, noise) {
+    const sound = new Float32Array(Math.round(0.35 * sampleRate));
+    for (const [delay, decay, level] of [[0, 0.006, 1], [0.011, 0.006, 0.9], [0.023, 0.006, 0.85],
+      [0.031, 0.09, 0.8]]) {
+      const hand = noiseBurst(sampleRate, noise,
+        { low: 900, high: 2600, attack: 0.0004, decay, seconds: 0.3 });
+      const start = Math.round(delay * sampleRate);
+      for (let i = 0; i < hand.length && start + i < sound.length; i++) sound[start + i] += hand[i] * level;
+    }
+    return edges(sound, sampleRate, 0, 0.05);
   }
 
   // Plucked string (Karplus-Strong): a burst of noise circulates in a delay one period
@@ -1163,10 +1283,9 @@ const Core = (() => {
       const next = loss * 0.5 * (delayed + previous);
       previous = delayed;
       string[i % size] = next;
-      const t = i / sampleRate;
-      sound[i] = next * Math.min(1, t / 0.001) * Math.min(1, (seconds + release - t) / release);
+      sound[i] = next;
     }
-    return sound;
+    return edges(sound, sampleRate, 0.001, release);
   }
 
   // Electric piano: one sine bends the phase of another, with a short metallic "tine".
@@ -1178,26 +1297,73 @@ const Core = (() => {
       const angle = 2 * Math.PI * hz * t;
       const tone = Math.sin(angle + 1.3 * Math.exp(-t / 0.35) * Math.sin(angle));
       const tine = 0.12 * Math.exp(-t / 0.06) * Math.sin(angle * 7);
-      sound[i] = (tone + tine) * Math.exp(-t / 0.9) * Math.min(1, t / 0.003)
-        * Math.min(1, (seconds + release - t) / release);
+      sound[i] = (tone + tine) * Math.exp(-t / 0.9);
     }
-    return sound;
+    return edges(sound, sampleRate, 0.003, release);
+  }
+
+  // Sawtooth waves through a resonant low-pass filter. `cutoff(t)` gives its frequency.
+  function synthSound(sampleRate, hzs, seconds, { cutoff, resonance, attack, release, decay = Infinity }) {
+    const sound = new Float32Array(Math.round((seconds + release) * sampleRate));
+    const phases = hzs.map((_, i) => i / hzs.length);
+    let low = 0;
+    let band = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      let wave = 0;
+      hzs.forEach((hz, k) => {
+        phases[k] = (phases[k] + hz / sampleRate) % 1;
+        wave += 2 * phases[k] - 1;
+      });
+      // A state-variable filter: stable, and cheap enough to run on every sample.
+      const f = 2 * Math.sin(Math.PI * Math.min(cutoff(t), sampleRate / 6) / sampleRate);
+      low += f * band;
+      band += f * (wave / hzs.length - low - resonance * band);
+      sound[i] = low * Math.exp(-t / decay);
+    }
+    return edges(sound, sampleRate, attack, release);
   }
 
   const scaled = (sound, level) => sound.map((x) => x * level);
 
-  const CLIP_PARTS = {
-    drums(clip) {
+  // How each generated sample is played. Each adds its notes to an empty clip.
+  const GENERATORS = {
+    'kick-snare'(clip) {
       const noise = createNoise(1);
       const kick = kickSound(clip.sampleRate);
       const snare = snareSound(clip.sampleRate, noise);
       for (const [at, level] of KICKS) addSound(clip, at, 0, scaled(kick, level));
       for (const [at, level] of SNARES) addSound(clip, at, 0, scaled(snare, level * 0.9));
-      for (const [at, level] of HATS) {
-        addSound(clip, at, 0.4, scaled(hatSound(clip.sampleRate, noise), level));
+    },
+    hats(clip) {
+      const noise = createNoise(3);
+      for (const [at, level] of HATS) addSound(clip, at, 0.35, scaled(hatSound(clip.sampleRate, noise), level));
+      for (const [at, level] of OPEN_HATS) {
+        addSound(clip, at, 0.35, scaled(hatSound(clip.sampleRate, noise, true), level));
       }
     },
-    guitar(clip) {
+    shaker(clip) {
+      const noise = createNoise(4);
+      for (const [at, level] of SHAKES) {
+        const shake = noiseBurst(clip.sampleRate, noise,
+          { low: 4500, high: 11000, attack: 0.012, decay: 0.03, seconds: 0.12 });
+        addSound(clip, at, 0.55, scaled(shake, level));
+      }
+    },
+    claps(clip) {
+      const noise = createNoise(5);
+      for (const [at, level] of CLAPS) addSound(clip, at, -0.25, scaled(clapSound(clip.sampleRate, noise), level));
+    },
+    'synth-bass'(clip) {
+      for (const [at, note, length, level] of BASS_NOTES) {
+        const sound = synthSound(clip.sampleRate, [midiToHz(note)], length * SIXTEENTH * 0.9, {
+          cutoff: (t) => 180 + 1400 * level * Math.exp(-t / 0.09), resonance: 0.7,
+          attack: 0.003, release: 0.03,
+        });
+        addSound(clip, at, 0, scaled(sound, level));
+      }
+    },
+    'picked-guitar'(clip) {
       const noise = createNoise(2);
       for (const [at, note, length, level] of GUITAR_NOTES) {
         const sound = pluckSound(clip.sampleRate, midiToHz(note), length * SIXTEENTH, noise);
@@ -1205,13 +1371,26 @@ const Core = (() => {
         addSound(clip, at, -0.4, scaled(sound, level / peak));
       }
     },
-    keys(clip) {
+    'e-piano'(clip) {
       for (const [at, notes, length, level] of KEYS_CHORDS) {
         for (const note of notes) {
           const sound = pianoSound(clip.sampleRate, midiToHz(note), length * SIXTEENTH);
           addSound(clip, at, 0.4, scaled(sound, level));
         }
       }
+    },
+    pad(clip) {
+      CHORDS.forEach(([at, notes], i) => {
+        const end = (CHORDS[i + 1]?.[0] ?? 64) - at;
+        notes.forEach((note, k) => {
+          const hz = midiToHz(note);
+          const sound = synthSound(clip.sampleRate, [hz * 0.997, hz, hz * 1.004], end * SIXTEENTH, {
+            cutoff: (t) => 700 + 500 * Math.sin(2 * Math.PI * 0.2 * (t + k)), resonance: 1.2,
+            attack: 0.35, release: 0.45,
+          });
+          addSound(clip, at, k % 2 ? 0.45 : -0.45, sound);
+        });
+      });
     },
   };
 
@@ -1220,39 +1399,50 @@ const Core = (() => {
     return { left: new Float32Array(length), right: new Float32Array(length), sampleRate };
   }
 
-  function setPeak(clip, target) {
+  // Roughly how loud a clip sounds, in LUFS: lows count less and highs a little more,
+  // as in the broadcast loudness standard (ITU-R BS.1770).
+  function clipLoudness({ left, right, sampleRate }) {
+    const highpass = 1 - Math.exp(-2 * Math.PI * 60 / sampleRate);
+    const shelf = 1 - Math.exp(-2 * Math.PI * 1500 / sampleRate);
+    let power = 0;
+    for (const channel of [left, right]) {
+      let low = 0;
+      let below = 0;
+      for (const x of channel) {
+        low += (x - low) * highpass;
+        const y = x - low;
+        below += (y - below) * shelf;
+        const weighted = below + 1.58 * (y - below); // +4 dB above about 1.5 kHz
+        power += weighted * weighted;
+      }
+    }
+    return -0.691 + 10 * Math.log10(power / left.length);
+  }
+
+  // Sets a clip to the common loudness, unless that would put its peaks too high.
+  function setLoudness(clip) {
     let peak = 0;
     for (const channel of [clip.left, clip.right]) {
       for (const x of channel) peak = Math.max(peak, Math.abs(x));
     }
+    const level = Math.min(gain(LOUDNESS - clipLoudness(clip)), LOUDEST_PEAK / peak);
     for (const channel of [clip.left, clip.right]) {
-      for (let i = 0; i < channel.length; i++) channel[i] *= target / peak;
+      for (let i = 0; i < channel.length; i++) channel[i] *= level;
     }
   }
 
-  // Returns { drums, guitar, keys, all }, each with left and right samples.
-  function renderClips(sampleRate) {
-    const clips = {};
-    const all = createClip(sampleRate);
-    for (const [name, play] of Object.entries(CLIP_PARTS)) {
-      const clip = createClip(sampleRate);
-      play(clip);
-      setPeak(clip, CLIP_PEAK);
-      for (let i = 0; i < all.left.length; i++) {
-        all.left[i] += clip.left[i];
-        all.right[i] += clip.right[i];
-      }
-      clips[name] = clip;
-    }
-    setPeak(all, CLIP_PEAK);
-    clips.all = all;
-    return clips;
+  // One generated sample, with left and right samples. Slow, so made only when first needed.
+  function renderSample(id, sampleRate) {
+    const clip = createClip(sampleRate);
+    GENERATORS[id](clip);
+    setLoudness(clip);
+    return clip;
   }
 
   // ---- Exports ------------------------------------------------------------
 
   return {
-    PARAMS, PLAYER_PARAMS, snapshot, restore, CLIP_SECONDS, renderClips, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
+    PARAMS, PLAYER_PARAMS, snapshot, restore, CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
     createStore, createLevelMeter, needleAngle, reverbSettings, TANKS, prepareTank, renderSpring, createSpringShake, limitSample,
   };
 })();
@@ -1265,53 +1455,65 @@ const Sound = (() => {
 
   // ---- Sample player ------------------------------------------------------
 
-  const CLIP_FADE = 0.01; // seconds; avoids clicks when a clip starts, stops or changes
+  const CLIP_FADE = 0.01; // seconds; avoids clicks when a sample starts or stops
   const CLIP_LEAD = 0.03; // seconds; browsers render sound in chunks, so later is too late
+  const MIX_GLIDE = 0.015; // seconds; the level settles in about 50 ms as samples come and go
 
-  // Plays the selected clip. Every clip is the same length and follows one clock, so
-  // changing the sample keeps its place in the loop. `connect` receives the audio context
-  // and the player's output once, when sound first starts.
+  // Plays every sample that is down, all on one clock, so each keeps its place in the loop.
+  // `connect` receives the audio context and the player's output once, when sound starts.
   function createPlayerAudio(store, connect) {
     let context = null;
-    let buffers = null;
-    let output = null;
+    let mix = null;
     let startedAt = 0;
-    let current = null;
+    const buffers = {}; // made when a sample is first played
+    const playing = {}; // sample ID: { source, fade }
 
     // Browsers allow sound only after a click or key press, so this waits for PLAY.
     function prepare() {
-      context = new AudioContext();
-      const clips = Core.renderClips(context.sampleRate);
-      buffers = Object.fromEntries(Object.entries(clips).map(([name, clip]) => {
+      context = new AudioContext({ latencyHint: 'playback' });
+      mix = new GainNode(context);
+      connect(context, mix);
+    }
+
+    function bufferFor(id) {
+      if (!buffers[id]) {
+        const clip = Core.renderSample(id, context.sampleRate);
         const buffer = context.createBuffer(2, clip.left.length, clip.sampleRate);
         buffer.copyToChannel(clip.left, 0);
         buffer.copyToChannel(clip.right, 1);
-        return [name, buffer];
-      }));
-      output = new GainNode(context);
-      connect(context, output);
+        buffers[id] = buffer;
+      }
+      return buffers[id];
     }
 
-    function fadeOut(time) {
-      if (!current) return;
-      const { source, fade } = current;
+    function start(id) {
+      const buffer = bufferFor(id); // can take a moment, so the time is read afterwards
+      const time = context.currentTime + CLIP_LEAD;
+      const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+      const fade = new GainNode(context, { gain: 0 });
+      fade.gain.setValueAtTime(0, time);
+      fade.gain.linearRampToValueAtTime(1, time + CLIP_FADE);
+      source.connect(fade).connect(mix);
+      source.start(time, (time - startedAt) % Core.CLIP_SECONDS);
+      playing[id] = { source, fade };
+    }
+
+    function stop(id) {
+      const { source, fade } = playing[id];
+      const time = context.currentTime + CLIP_LEAD;
       fade.gain.setValueAtTime(1, time);
       fade.gain.linearRampToValueAtTime(0, time + CLIP_FADE);
       source.stop(time + CLIP_FADE);
       source.onended = () => fade.disconnect();
-      current = null;
+      delete playing[id];
     }
 
-    function fadeIn(time) {
-      const source = new AudioBufferSourceNode(context, {
-        buffer: buffers[store.get('sample')], loop: true,
-      });
-      const fade = new GainNode(context, { gain: 0 });
-      fade.gain.setValueAtTime(0, time);
-      fade.gain.linearRampToValueAtTime(1, time + CLIP_FADE);
-      source.connect(fade).connect(output);
-      source.start(time, (time - startedAt) % Core.CLIP_SECONDS);
-      current = { source, fade };
+    // Starts and stops samples to match the keys, then evens out the level.
+    function follow() {
+      const wanted = store.get('playing') ? Core.samplesDown(store) : [];
+      for (const id of Object.keys(playing)) if (!wanted.includes(id)) stop(id);
+      for (const id of wanted) if (!playing[id]) start(id);
+      glide(context, mix.gain, Core.mixGain(wanted.length), MIX_GLIDE);
     }
 
     store.subscribe((id) => {
@@ -1319,14 +1521,8 @@ const Sound = (() => {
         if (!context) prepare();
         context.resume();
         startedAt = context.currentTime + CLIP_LEAD;
-        fadeIn(startedAt);
-      } else if (id === 'playing') {
-        fadeOut(context.currentTime + CLIP_LEAD);
-      } else if (id === 'sample' && store.get('playing')) {
-        const time = context.currentTime + CLIP_LEAD;
-        fadeOut(time);
-        fadeIn(time);
       }
+      if (context) follow();
     });
   }
 
@@ -2075,36 +2271,124 @@ const Sound = (() => {
 
   // ---- Sample player ------------------------------------------------------
 
-  function createKey(label) {
+  const ROW_LENGTH = 8;   // sample keys in a row
+  const REFUSED_FOR = 600; // ms the count stays bright after a sixth key is refused
+
+  function createKey(lines) {
     const key = document.createElement('button');
     key.type = 'button';
     key.className = 'key';
-    const cap = element('key-cap', label);
+    const cap = element('key-cap');
+    // Longer words are set a little tighter, so they fit the square keys.
+    lines.forEach((line, i) => cap.append(...(i ? [' '] : []),
+      element(line.length > 8 ? 'key-line tight' : 'key-line', line)));
     key.append(cap);
     return { key, cap };
   }
 
+  // The 24 sample keys: any of them down at once, up to MAX_SAMPLES. One tab stop for the
+  // whole grid; the arrow keys move between keys, and Space or Enter presses one.
+  function createSampleKeys(store, count, status) {
+    const grid = element('sample-keys');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Samples');
+    let focused = 0;
+    let refusedTimer = null;
+
+    const keys = Core.PLAYER_SAMPLES.map(({ id, lines, name, generated }, i) => {
+      const { key } = createKey(lines);
+      key.classList.add('sample-key');
+      key.setAttribute('aria-label', name);
+      key.tabIndex = i === focused ? 0 : -1;
+      if (!generated) {
+        key.setAttribute('aria-disabled', 'true');
+        key.setAttribute('aria-describedby', 'sample-waiting');
+      }
+      key.addEventListener('click', () => {
+        focusKey(i, false);
+        if (generated) toggle(id);
+      });
+      keepDrawn(store, id, () => key.setAttribute('aria-pressed', store.get(id)));
+      keepDrawn(store, id, drawCount);
+      return key;
+    });
+    const waiting = element('visually-hidden', 'Not available yet');
+    waiting.id = 'sample-waiting';
+    grid.append(...keys, waiting);
+
+    function toggle(id) {
+      if (store.get(id)) {
+        store.set(id, false);
+      } else if (Core.samplesDown(store).length < Core.MAX_SAMPLES) {
+        store.set(id, true);
+      } else {
+        refuse();
+      }
+    }
+
+    function refuse() {
+      count.classList.add('refused');
+      status.textContent = '';
+      status.textContent = `${Core.MAX_SAMPLES} samples at most. Release one first.`;
+      clearTimeout(refusedTimer);
+      refusedTimer = setTimeout(() => count.classList.remove('refused'), REFUSED_FOR);
+    }
+
+    function drawCount() {
+      count.textContent = `${Core.samplesDown(store).length} OF ${Core.MAX_SAMPLES}`;
+    }
+
+    function focusKey(i, move = true) {
+      keys[focused].tabIndex = -1;
+      focused = i;
+      keys[i].tabIndex = 0;
+      if (move) keys[i].focus();
+    }
+
+    grid.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const row = Math.floor(focused / ROW_LENGTH) * ROW_LENGTH;
+      const target = {
+        ArrowLeft: focused - 1, ArrowRight: focused + 1,
+        ArrowUp: focused - ROW_LENGTH, ArrowDown: focused + ROW_LENGTH,
+        Home: row, End: row + ROW_LENGTH - 1,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      if (target >= 0 && target < keys.length) focusKey(target); // edges stop, as on paper
+    });
+
+    return grid;
+  }
+
   function createPlayerPanel(panel, store) {
-    const { sample, playing } = Core.PLAYER_PARAMS;
+    const count = element('sample-count');
+    count.setAttribute('aria-hidden', 'true'); // each key already says whether it is down
+    const status = element('visually-hidden');
+    status.setAttribute('role', 'status');
+    const grid = createSampleKeys(store, count, status);
 
-    const group = element('sample-keys');
-    const keys = sample.options.map((option) => createKey(option.label).key);
-    group.append(...keys);
-    connectRadios(store, 'sample', sample, group, keys, { wrap: true });
+    const transport = (label, top) => {
+      const { key, cap } = createKey([label]);
+      key.classList.add('transport');
+      key.style.top = `${top}px`;
+      return { key, cap };
+    };
 
-    const { key: play, cap } = createKey(playing.label);
+    const { key: play, cap } = transport(Core.PLAYER_PARAMS.playing.label, 18);
     cap.append(element('lamp'));
-    play.classList.add('transport');
-    play.style.left = '724px';
     play.addEventListener('click', () => store.set('playing', true));
     keepDrawn(store, 'playing', () => play.setAttribute('aria-pressed', store.get('playing')));
 
-    const { key: stop } = createKey('STOP');
-    stop.classList.add('transport');
-    stop.style.left = '844px';
+    const { key: stop } = transport('STOP', 71);
     stop.addEventListener('click', () => store.set('playing', false));
 
-    panel.append(group, play, stop);
+    const { key: clear } = transport('CLEAR', 124);
+    clear.addEventListener('click', () => {
+      for (const id of Core.samplesDown(store)) store.set(id, false);
+    });
+
+    panel.append(count, grid, play, stop, clear, status);
   }
 
   // ---- Effect selector ----------------------------------------------------

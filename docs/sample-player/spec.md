@@ -146,7 +146,7 @@ Each unit's meters measure that unit's output: the samples routed through it, af
 ## 9. Audio
 
 ### Level
-- Every sample is prepared at the same perceived loudness, with peaks around -10 dBFS when played alone.
+- Every sample is prepared at the same perceived loudness, about -24 LUFS (an approximation of the broadcast measure, ITU-R BS.1770), with peaks no higher than -6 dBFS. Sounds at equal loudness peak at different levels: the generated ones peak between about -15 dBFS (PAD) and -6 dBFS (HI-HATS, CLAPS). A sample whose peaks would pass -6 dBFS is set quieter instead; the claps sit about 2.5 dB below the rest. Agreed with the user on 2026-12-23, in place of "peaks around -10 dBFS".
 - With n samples playing, each plays at 1/sqrt(n): 2 samples at -3 dB, 5 at -7 dB. Changes glide over about 50 ms.
 - The limiter at the end stays.
 
