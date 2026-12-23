@@ -1,6 +1,6 @@
 # Presets and Kept Settings: Specification
 
-Status: draft, awaiting approval. Written on 2026-12-23 from the interview with the user.
+Status: approved on 2026-12-23; phase 1 (kept settings) in progress. Written from the interview with the user.
 
 ## 1. Overview
 
@@ -75,7 +75,7 @@ The server enforces every limit. The drawer shows them, but never relies on them
 
 | Area | x range | Contents |
 |---|---|---|
-| Filters | 54-290 | Name search field; a sample filter matching presets that use any chosen sample (its form depends on the 24-sample player, `docs/sample-player/`); this browser's tags as small keys; THIS UNIT / ALL UNITS switch |
+| Filters | 54-290 | Name search field; a sample filter matching presets that use any chosen sample (its form depends on the 24-sample player, `docs/sample-player/spec.md`); this browser's tags as small keys; THIS UNIT / ALL UNITS switch |
 | Cards | 300-946 | Five card slots, 124 x 196 px each, 6 px apart |
 | Message line | 300-946, along the tray's top edge | Saves left today, and any error or confirmation |
 

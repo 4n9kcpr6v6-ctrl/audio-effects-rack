@@ -2,7 +2,7 @@
 
 Shared rules are in the root `CLAUDE.md`. These apply to kept settings, the preset drawer and the `api/` endpoint.
 
-- The spec and plan are drafts. Write no code until the user asks to build.
+- The spec and plan are approved. Build in the order of `docs/roadmap.md`, one phase at a time, and stop for review after each.
 - Work on the `presets` branch. Merge into `main` only with the user's go-ahead, because that publishes the live site.
 - The database address, username and password exist only in Vercel's environment variables and in the git-ignored `.env.local`. Never write them into a page, a commit, a log or the chat, and never ask the user to paste them.
 - Only `api/` has dependencies. The pages stay self-contained and work from disk.

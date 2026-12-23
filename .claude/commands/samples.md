@@ -2,7 +2,7 @@
 description: Pick up the parked work on sample combinations and settings per sample
 ---
 
-Read `docs/later.md` and section 9 of `docs/tape-delay/spec.md`, and check the current state of the sample player in each effect page.
+Read `docs/later.md`, `docs/roadmap.md` and `docs/sample-player/spec.md`, and check the current state of the sample player in each effect page.
 
 Then help the user continue this work:
 1. Briefly remind them what was parked.

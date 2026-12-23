@@ -7,9 +7,11 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Complete |
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
-| Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Spec and plan drafted, awaiting approval |
-| Effects on together across pages | - | `docs/rack/` | Parked; draft needs rewriting for separate pages |
+| Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Approved; phase 1 (kept settings) in progress |
+| 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Approved; not started |
+| QUARTZ LINE, SLIDE RULE, BIT DUST | new pages | `docs/new-effects/notes.md` | Designed; specs written when each starts |
 
+- `docs/roadmap.md`: the order in which the planned work is built.
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
 - `docs/tape-delay/tuning.md` lists sound adjustments the user may want later.
 - Section numbers match across specs. A later effect's spec lists only what differs from the delay's.
@@ -34,7 +36,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 - Chrome is the focus for now: build and test there. Safari and Firefox come later, so use only standard features that both support, and keep fixes already made for them.
 - All sound is generated in code and played with Web Audio; no audio files.
 - Out of scope: plugin formats, tempo sync, MIDI, accounts and sign-in, phone layout.
-- Kept settings (`localStorage`) and presets (Neo4j through `/api/graphql`) are specified in `docs/presets/`, awaiting approval. Until they are built, the pages keep no state.
+- Kept settings (`localStorage`) and presets (Neo4j through `/api/graphql`) are specified in `docs/presets/`. Until they are built, the pages keep no state.
 
 ## Architecture
 - `<script id="core">` defines `Core`: `PARAMS`, scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, `renderClips`, and the effect's own settings. It never touches the page; the tests extract it by `id` and run it in Node.

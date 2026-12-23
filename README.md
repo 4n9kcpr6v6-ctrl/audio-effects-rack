@@ -62,7 +62,12 @@ Built with [Claude Code](https://claude.com/claude-code).
 
 This is a proof of concept. It is built and tested in desktop Chrome; Firefox and Safari still need a full check, and there is no phone layout yet.
 
-Next: each page will remember its settings, and visitors will be able to save presets to a Neo4j graph database through a GraphQL endpoint.
+Coming next, in this order:
+
+1. Each page remembers its settings.
+2. A larger sample player: 24 loops, up to five at once, with each sample choosing which effects it goes through. Effects that are switched on keep playing on every page.
+3. Three more effects: a graphic EQ, a clean digital delay and a digitizer.
+4. Presets saved to a Neo4j graph database through a GraphQL endpoint, served by a Vercel serverless function.
 
 ## Contact
 

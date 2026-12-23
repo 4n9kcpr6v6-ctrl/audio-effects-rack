@@ -239,6 +239,8 @@ Last checked 2026-12-19 in Chrome 159, Firefox 162 and WebKit 27.2, the engine S
 
 ## 9. Sample player and audio
 
+The player below is being replaced by the 24-sample player in `docs/sample-player/spec.md` (draft).
+
 ### Sample player unit
 A second rack unit sits directly below the delay, 4 px apart. It is 1000 x 72 px, with the same ears, screws, metal, lettering and scaling. The delay's faceplate does not change.
 
