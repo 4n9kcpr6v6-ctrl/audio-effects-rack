@@ -14,7 +14,7 @@ It is a separate page, `spring-reverb.html`, complete in itself. It reuses the d
 - Look like it came from the same maker as the other two, but be recognizable at a glance.
 
 ### Non-goals
-Modeling a specific amplifier or tank, other kinds of reverb, kicking the tank, chaining effects, saved settings, plugin formats, presets, MIDI and a phone layout.
+Modeling a specific amplifier or tank, other kinds of reverb, kicking the tank, chaining effects, saved settings, plugin formats, presets, MIDI and a phone layout. Kept settings and presets were added later for every page: see `docs/presets/`.
 
 ### Technical constraints
 As for the delay: one file with inline CSS, JavaScript and SVG; no dependencies, audio files or network requests; works when opened from disk. Build and test in Chrome first; Firefox and Safari come later.

@@ -1,6 +1,6 @@
 # Ideas for later
 
-Parked by the user on 2026-12-19, to pick up after the current effect or the next one. Nothing here is designed or approved yet.
+Parked by the user on 2026-12-19, to pick up after the current effect or the next one. Nothing here is approved yet; where a design exists, its folder is named.
 
 ## Sample combinations
 **Wanted:** play any combination of samples, such as guitar and keys together.
@@ -16,10 +16,13 @@ Parked by the user on 2026-12-19, to pick up after the current effect or the nex
 Decide first:
 1. When several samples play together, should each go through the effect with its own settings at the same time? That needs one copy of the effect per sample, which the current design allows (each effect has one input and one output). The alternative is simpler: selecting a sample only recalls its settings, and everything playing shares one set.
 2. With several samples selected, which one do the knobs show and change?
-3. Should each sample's settings also survive a reload? The rack saves one set for each effect.
+3. Should each sample's settings also survive a reload? Kept settings (`docs/presets/`) save one set for each effect.
 4. Where does SET go? The player has little free space left beside the effect selector.
 
 Do combinations first, because settings per sample depends on how they work.
 
 ## Effects that stay on together
-Drafted on 2026-12-20 in `docs/rack/`, then parked again before approval. `/chain` picks it up.
+Drafted on 2026-12-20 in `docs/rack/`, then parked again before approval. On 2026-12-23 the user decided to keep a separate page for each effect and keep settings between them instead, so that draft needs rewriting. `/chain` picks it up.
+
+## Presets in a database
+Specified on 2026-12-23 in `docs/presets/`, with kept settings between pages. Awaiting approval.

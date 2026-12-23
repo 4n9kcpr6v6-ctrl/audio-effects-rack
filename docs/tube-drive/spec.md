@@ -14,7 +14,7 @@ It is a separate page, `tube-drive.html`, complete in itself. It reuses the dela
 - Change the character of the sound more than its loudness as DRIVE is turned.
 
 ### Non-goals
-Modeling a specific amplifier, speaker cabinets, chaining effects, saved settings, plugin formats, presets, MIDI and a phone layout.
+Modeling a specific amplifier, speaker cabinets, chaining effects, saved settings, plugin formats, presets, MIDI and a phone layout. Kept settings and presets were added later for every page: see `docs/presets/`.
 
 ### Technical constraints
 As for the delay: one file with inline CSS, JavaScript and SVG; no dependencies or network requests; works when opened from disk in current desktop Chrome, Safari and Firefox.

@@ -1,5 +1,7 @@
 # The Rack, Effects That Work Together: Specification
 
+**Superseded in part (2026-12-23):** the user wants to keep a separate HTML page for each effect, so the single page below is out. Kept settings moved to `docs/presets/`. What remains to decide here is whether effects stay switched on together across pages, with on/off buttons beside the selector names. Rewrite this draft before building anything.
+
 Status: draft, not approved. Parked by the user on 2026-12-20; `/chain` picks it up.
 
 ## 1. Overview

@@ -7,7 +7,8 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Complete |
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
-| The rack, all effects together | `rack.html` (not built yet) | `docs/rack/` | Parked by the user; spec and plan drafted, not approved |
+| Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Spec and plan drafted, awaiting approval |
+| Effects on together across pages | - | `docs/rack/` | Parked; draft needs rewriting for separate pages |
 
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
 - `docs/tape-delay/tuning.md` lists sound adjustments the user may want later.
@@ -24,15 +25,16 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 - **Always use the `frontend-design` skill when adding or modifying UI elements.** If it is unavailable, say so before continuing. Where its advice conflicts with the spec, the spec wins.
 - Read the effect's `spec.md` and `plan.md` before changing layout, parameters, state, interaction or file structure. Agree any departure from the spec first, then update the spec with the code.
 - Build one phase of `plan.md` at a time and wait for a go-ahead before the next.
-- Run the tests after changing `core`. Check visual changes at 700, 1000 and 2000 px wide, with no console errors or network requests.
+- Run the tests after changing `core`. Check visual changes at 700, 1000 and 2000 px wide, with no console errors and no network requests other than `/api/graphql`.
 
 ## Constraints
-If `docs/rack/` is approved, its spec replaces three rules below for `rack.html`: one file per effect, no saved state, and one effect per page.
-
-- One HTML file per effect, with inline CSS, JavaScript and SVG. Shared code is copied into each page and must stay identical, so make a shared fix in every page. No dependencies, external fonts, image files or network requests. It must work when opened from disk.
+- One HTML file per effect, with inline CSS, JavaScript and SVG. Shared code is copied into each page and must stay identical, so make a shared fix in every page. No dependencies, external fonts or image files. It must work when opened from disk.
+- The pages make no network requests, except to the site's own `/api/graphql` for presets. Everything but presets works without it.
+- Only `api/` may have dependencies. Database credentials live only in Vercel's environment variables and the git-ignored `.env.local`; never in pages, commits or chat.
 - Chrome is the focus for now: build and test there. Safari and Firefox come later, so use only standard features that both support, and keep fixes already made for them.
 - All sound is generated in code and played with Web Audio; no audio files.
-- Out of scope: plugin formats, presets, tempo sync, MIDI, saved state, phone layout.
+- Out of scope: plugin formats, tempo sync, MIDI, accounts and sign-in, phone layout.
+- Kept settings (`localStorage`) and presets (Neo4j through `/api/graphql`) are specified in `docs/presets/`, awaiting approval. Until they are built, the pages keep no state.
 
 ## Architecture
 - `<script id="core">` defines `Core`: `PARAMS`, scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, `renderClips`, and the effect's own settings. It never touches the page; the tests extract it by `id` and run it in Node.

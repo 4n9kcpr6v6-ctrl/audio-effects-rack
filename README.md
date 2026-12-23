@@ -62,7 +62,7 @@ Built with [Claude Code](https://claude.com/claude-code).
 
 This is a proof of concept. It is built and tested in desktop Chrome; Firefox and Safari still need a full check, and there is no phone layout yet.
 
-Next is a single rack page where all three effects can play together, each with its own on/off button.
+Next: each page will remember its settings, and visitors will be able to save presets to a Neo4j graph database through a GraphQL endpoint.
 
 ## Contact
 

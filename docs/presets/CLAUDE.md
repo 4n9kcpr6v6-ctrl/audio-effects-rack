@@ -1,0 +1,16 @@
+# Presets rules
+
+Shared rules are in the root `CLAUDE.md`. These apply to kept settings, the preset drawer and the `api/` endpoint.
+
+- The spec and plan are drafts. Write no code until the user asks to build.
+- Work on the `presets` branch. Merge into `main` only with the user's go-ahead, because that publishes the live site.
+- The database address, username and password exist only in Vercel's environment variables and in the git-ignored `.env.local`. Never write them into a page, a commit, a log or the chat, and never ask the user to paste them.
+- Only `api/` has dependencies. The pages stay self-contained and work from disk.
+- The pages' `PARAMS` are the only source of the effects' settings. The server reads them from the pages; never copy them into `api/`.
+- The server enforces every limit and check. The drawer only shows them.
+- Every query and mutation is limited to the visitor in `X-Visitor-Id`.
+- Limit checks and writes go in one transaction.
+- Tests use marked visitor IDs and remove their data. Never delete real presets in a test.
+- Loading a preset goes through the store, never straight to the sound, and never changes POWER.
+- Cards are cream paper; amber is still only for lights.
+- Shared page code stays identical in every page.

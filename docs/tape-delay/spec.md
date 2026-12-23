@@ -13,7 +13,7 @@ A browser-based front panel for a stereo tape delay, styled as a vintage 1U rack
 - Ship as one `index.html` that opens by double-clicking.
 
 ### Non-goals
-DAW or plugin formats (VST3, AU), presets, tempo sync, MIDI, saved state, and a phone layout. Reloading the page restores the defaults.
+DAW or plugin formats (VST3, AU), presets, tempo sync, MIDI, saved state, and a phone layout. Reloading the page restores the defaults. Kept settings and presets were added later for every page: see `docs/presets/`.
 
 ### Technical constraints
 - One file, with inline CSS, JavaScript and SVG.

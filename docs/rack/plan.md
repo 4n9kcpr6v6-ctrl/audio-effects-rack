@@ -1,5 +1,7 @@
 # THE RACK: Implementation Plan
 
+**Superseded in part (2026-12-23):** the user wants to keep a separate HTML page for each effect, so the single page below is out. Kept settings moved to `docs/presets/`. What remains to decide here is whether effects stay switched on together across pages, with on/off buttons beside the selector names. Rewrite this draft before building anything.
+
 Builds `rack.html` as described in `spec.md` in this folder. Each phase ends with something to review, and the next starts only after your go-ahead. Interaction and the frame loop follow the delay's plan.
 
 ## State
