@@ -37,7 +37,7 @@ Never paste the password into the chat.
 
 ## Phases
 
-### Phase 1: Kept settings
+### Phase 1: Kept settings (complete)
 - **Build:** `snapshot`, `restore` and `createSettingsMemory` on all three pages. No network and no database yet.
 - **Test:** each page keeps its own settings across switching and reloading; damaged and blocked storage; the shared-code test; every page's earlier checks.
 - **Your review:** set up each effect, switch between them and reload.

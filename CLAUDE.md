@@ -7,7 +7,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Complete |
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
-| Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Approved; phase 1 (kept settings) in progress |
+| Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Kept settings complete; presets come at step 7 of the roadmap |
 | 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Approved; not started |
 | QUARTZ LINE, SLIDE RULE, BIT DUST | new pages | `docs/new-effects/notes.md` | Designed; specs written when each starts |
 
@@ -36,12 +36,12 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 - Chrome is the focus for now: build and test there. Safari and Firefox come later, so use only standard features that both support, and keep fixes already made for them.
 - All sound is generated in code and played with Web Audio; no audio files.
 - Out of scope: plugin formats, tempo sync, MIDI, accounts and sign-in, phone layout.
-- Kept settings (`localStorage`) and presets (Neo4j through `/api/graphql`) are specified in `docs/presets/`. Until they are built, the pages keep no state.
+- Each page keeps its effect's settings in `localStorage` (`rack:settings:<effect>`), through `createSettingsMemory`. Presets (Neo4j through `/api/graphql`) are specified in `docs/presets/` and not built yet.
 
 ## Architecture
-- `<script id="core">` defines `Core`: `PARAMS`, scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, `renderClips`, and the effect's own settings. It never touches the page; the tests extract it by `id` and run it in Node.
+- `<script id="core">` defines `Core`: `PARAMS`, scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, `renderClips`, `snapshot`, `restore`, and the effect's own settings. It never touches the page; the tests extract it by `id` and run it in Node.
 - `<script id="audio">` defines `Sound`: `createPlayerAudio`, `createMeterTap`, `createLimiter`, and the effect. It uses stores and Web Audio, never the page. Each effect has one input and one output.
-- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, `createEffectSelector`. To add an effect, add it to `EFFECTS` in every page.
+- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, `createEffectSelector`, `createSettingsMemory`. To add an effect, add it to `EFFECTS` in every page.
 - Schedule every audio change slightly ahead (`LEAD`, `CLIP_LEAD`); Firefox clicks otherwise. Check clicks with live sound, not only offline renders.
 - The sample player is shared by all effects and must not know about any of them. It has its own `PLAYER_PARAMS` and store. Each page shows one effect.
 - `PARAMS` is the only source of the effect's labels, ranges, defaults, steps, tapers, units and ticks.

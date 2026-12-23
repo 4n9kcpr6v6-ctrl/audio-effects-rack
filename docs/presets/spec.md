@@ -1,6 +1,6 @@
 # Presets and Kept Settings: Specification
 
-Status: approved on 2026-12-23; phase 1 (kept settings) in progress. Written from the interview with the user.
+Status: approved on 2026-12-23; phase 1 (kept settings) complete; phases 2-4 come at step 7 of `docs/roadmap.md`. Written from the interview with the user.
 
 ## 1. Overview
 
@@ -211,8 +211,8 @@ type Mutation {
 ## 8. Acceptance criteria
 
 ### Kept settings
-- [ ] Settings survive page switches and reloads on every page, and each page keeps its own.
-- [ ] Damaged, missing or blocked storage gives defaults, with no errors.
+- [x] Settings survive page switches and reloads on every page, and each page keeps its own.
+- [x] Damaged, missing or blocked storage gives defaults, with no errors.
 
 ### Presets
 - [ ] Save, browse, load, edit, overwrite and delete work for all three effects.

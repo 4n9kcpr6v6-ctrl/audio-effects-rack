@@ -717,6 +717,30 @@ const Core = (() => {
     return quantize(param, Number(match[1]), true);
   }
 
+  // ---- Kept settings ------------------------------------------------------
+
+  // Every value in a store, as plain data that can be saved.
+  function snapshot(params, store) {
+    return Object.fromEntries(Object.keys(params).map((id) => [id, store.get(id)]));
+  }
+
+  // Puts saved values back, as text from `snapshot`. Each value is checked like typed input;
+  // anything missing, unknown or invalid keeps its current value.
+  function restore(params, store, text) {
+    let saved;
+    try {
+      saved = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (!saved || typeof saved !== 'object') return;
+    for (const [id, param] of Object.entries(params)) {
+      if (!Object.hasOwn(saved, id)) continue;
+      const value = saved[id];
+      store.set(id, param.type === 'knob' && Number.isFinite(value) ? quantize(param, value, true) : value);
+    }
+  }
+
   // ---- Store --------------------------------------------------------------
 
   // Returns the value to store, or undefined if it is not valid for the parameter.
@@ -1228,7 +1252,7 @@ const Core = (() => {
   // ---- Exports ------------------------------------------------------------
 
   return {
-    PARAMS, PLAYER_PARAMS, CLIP_SECONDS, renderClips, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
+    PARAMS, PLAYER_PARAMS, snapshot, restore, CLIP_SECONDS, renderClips, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
     createStore, createLevelMeter, needleAngle, reverbSettings, TANKS, prepareTank, renderSpring, createSpringShake, limitSample,
   };
 })();
@@ -1516,6 +1540,36 @@ const Sound = (() => {
     node.className = className;
     node.textContent = text;
     return node;
+  }
+
+  // ---- Settings memory ----------------------------------------------------
+
+  const SAVE_AFTER = 300; // ms after the last change
+
+  // Keeps an effect's settings in this browser, so they survive page switches and reloads.
+  // Without storage (blocked, or full) the page works as before, just without remembering.
+  function createSettingsMemory(store, effectId) {
+    const key = `rack:settings:${effectId}`;
+    try {
+      Core.restore(Core.PARAMS, store, localStorage.getItem(key));
+    } catch {
+      return;
+    }
+    let timer = null;
+    function save() {
+      clearTimeout(timer);
+      timer = null;
+      try {
+        localStorage.setItem(key, JSON.stringify(Core.snapshot(Core.PARAMS, store)));
+      } catch {
+        // Nothing to do: the settings simply aren't remembered.
+      }
+    }
+    store.subscribe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(save, SAVE_AFTER);
+    });
+    addEventListener('pagehide', () => { if (timer !== null) save(); });
   }
 
   // ---- Panel scaling ------------------------------------------------------
@@ -2133,6 +2187,7 @@ const Sound = (() => {
   // ---- Startup ------------------------------------------------------------
 
   const store = Core.createStore(Core.PARAMS);
+  createSettingsMemory(store, document.querySelector('[data-effect]').dataset.effect);
 
   createModeSwitch(document.querySelector('[data-mode]'), store, 'tank');
   for (const zone of document.querySelectorAll('[data-knob]')) {
