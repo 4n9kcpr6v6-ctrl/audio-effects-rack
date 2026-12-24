@@ -10,7 +10,7 @@ It is a separate page, `tube-drive.html`, complete in itself. It reuses the dela
 
 ### Goals
 - Look like it came from the same maker as the delay, but be recognizable at a glance.
-- Make the drive visible: two small tubes glow harder as each side is pushed.
+- ~~Make the drive visible: two small tubes glow harder as each side is pushed.~~ Removed on 2026-12-24 at the user's request: the tube window is gone, and the meters show the drive.
 - Change the character of the sound more than its loudness as DRIVE is turned.
 
 ### Non-goals
@@ -44,35 +44,25 @@ The unit is 1000 x 160 px, with the sample player 4 px below, as on the delay.
 | Brand and POWER | 40-150 | 110 |
 | DRIVE | 150-240 | 90 |
 | VOICE | 240-300 | 60 |
-| BIAS | 300-370 | 70 |
-| LOW CUT | 370-440 | 70 |
-| TONE | 440-510 | 70 |
-| MIX | 510-580 | 70 |
-| OUT | 580-650 | 70 |
-| Tube window | 650-720 | 70 |
+| BIAS | 300-384 | 84 |
+| LOW CUT | 384-468 | 84 |
+| TONE | 468-552 | 84 |
+| MIX | 552-636 | 84 |
+| OUT | 636-720 | 84 |
 | Meters | 720-960 | 240 |
 | Right rack ear | 960-1000 | 40 |
 
 - DRIVE is the large knob, 64 px. The others are 40 px.
 - VOICE is the same three-position lever as MODE, with the rows WARM, CRUNCH and FUZZ.
 - Brand lettering is `HOT BOTTLE` over `STEREO TUBE DRIVE`.
-- The tube window is 62 x 100 px, at x = 654-716 and y = 30-130, level with the meters.
+- The controls span x = 150-720, like the delay's. The tube window that stood at 650-720 was removed on 2026-12-24 at the user's request and its space shared among the small knobs, whose zones grew from 70 to 84 px.
 - LOW CUT ticks mark 20, 50, 100, 200 and 500 Hz.
 
 ## 4. Visual design
 
-The delay's color tokens, type, knobs and light apply. Two things set this unit apart:
+The delay's color tokens, type, knobs and light apply. The faceplate is the same brown metal and brushing, with no second color or extra trim; the meters are the lit element, as on the delay.
 
-- **The tube window.** A recessed opening with a dark bezel and two upright glass tubes, left and right. Each has a thin cream outline, a dark metal plate and an amber filament low in the glass. They are the one new bold element.
-- **The faceplate.** Same brown metal and brushing, but plain: no second color or extra trim. The tubes do the work.
-
-### Tube glow
-- With power on, the filaments always glow faintly, at 25% brightness.
-- Each tube brightens to 100% as its own side is driven harder. The glow rises within about 50 ms and falls within about 300 ms.
-- The glow is measured just before the distortion, so it responds to the sample, DRIVE and LOW CUT.
-- It changes by opacity only, with no flicker when nothing is playing.
-- With power off, it fades out over 400 ms. Power on warms it up over 1.2 s.
-- With reduced motion requested, it changes gently, over 2 s.
+The tube window and its glow were removed on 2026-12-24 at the user's request. They showed two glass tubes whose filaments brightened as each side was driven.
 
 ## 5. Interaction
 
@@ -81,7 +71,6 @@ Section 5 of the delay's spec applies in full: the same dragging, wheel, keys, t
 - VOICE works like MODE. Its positions are announced as "Warm", "Crunch" and "Fuzz".
 - LOW CUT is announced in hertz, such as "80 hertz", and accepts `80`, `80 Hz` or `80hz`.
 - Tab order is POWER, DRIVE, VOICE, BIAS, LOW CUT, TONE, MIX, OUT, sample keys, ECHO, DRIVE (the effect selector), PLAY, STOP.
-- The tubes, like the meters, are hidden from assistive technology.
 
 ## 6. Meters
 
@@ -97,9 +86,8 @@ The same two meters as the delay, with the same scale, movement and peak lamps. 
 | `driveSettings` | Turns knob values into gains and filter frequencies |
 | `VOICES`, `shapeSample` | How hard each voice is pushed, its bias range and its distortion curve |
 | `voiceLoudness` | Estimates how much louder a voice gets, so the level can be corrected |
-| `createDriveAudio` | The effect: one input, one output, and the levels for the tubes |
+| `createDriveAudio` | The effect: one input and one output |
 | `createEffectSelector` | The selector knob; shared by both pages |
-| `createTubes` | Draws the tube window; accepts a brightness for each side |
 
 ## 8. Acceptance criteria
 
@@ -108,8 +96,7 @@ Last checked 2026-12-19 in Chrome 159. Touch was not tested on a touchscreen; th
 ### Look and controls
 - [x] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
 - [x] Every knob supports every input the delay's knobs do, by mouse, touch and keyboard.
-- [x] Amber appears only on the meters, lamps and tubes.
-- [x] Each tube follows its own side, and both rest at a faint glow in silence.
+- [x] Amber appears only on the meters and lamps. (Before 2026-12-24 also on the tubes, since removed.)
 
 ### Sound
 - [x] Each knob and VOICE measurably changes the output.

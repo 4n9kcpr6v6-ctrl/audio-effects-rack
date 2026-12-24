@@ -390,35 +390,6 @@ body {
 }
 .meter .lamp.on::after { opacity: 1; }
 
-/* ---- Tubes ---- */
-.tubes {
-  position: absolute;
-  left: 4px;
-  top: 30px;
-  width: 62px;
-  height: 100px;
-  border-radius: 5px;
-  background: linear-gradient(#090604, #1a120c);
-  box-shadow: 0 1px 0 rgb(232 220 192 / 0.2), 0 0 0 1px #000;
-}
-.tubes svg { position: absolute; inset: 0; }
-.tube-glass { fill: url(#tube-glass); stroke: var(--ink); stroke-opacity: 0.42; stroke-width: 0.8; }
-.tube-shine { fill: none; stroke: var(--ink); stroke-opacity: 0.4; stroke-width: 1.1; stroke-linecap: round; }
-.tube-plate { fill: url(#tube-plate); stroke: #000; stroke-width: 0.6; }
-.tube-rib { stroke: #000; stroke-opacity: 0.55; stroke-width: 0.8; }
-.tube-wire { fill: none; stroke: var(--steel); stroke-opacity: 0.6; stroke-width: 0.7; }
-.tube-filament { fill: none; stroke: var(--amber-off); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-/* Light: the outer layer fades with POWER, and each tube's own layer follows the sound. */
-.tube-light { opacity: 0; transition: opacity var(--fade) ease-out; }
-.panel.lit .tube-light { opacity: 1; }
-.tube-glow { opacity: 0.25; will-change: opacity; }
-.tube-halo { fill: url(#tube-halo); }
-.tube-core { fill: url(#tube-core); }
-.tube-hot { fill: none; stroke: #ffc46a; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.tube-hot-edge { fill: none; stroke: #ff9a2e; stroke-width: 3.6; stroke-opacity: 0.7; stroke-linejoin: round; }
-.tube-rimlight { fill: none; stroke: var(--amber); stroke-opacity: 0.55; stroke-width: 0.9; }
-.tube-base { fill: var(--knob-lo); stroke: var(--ink); stroke-opacity: 0.2; stroke-width: 0.6; }
-
 /* ---- Sample player ---- */
 .player { height: 190px; margin-top: 4px; }
 .player .brand { left: 54px; top: 36px; font-size: 10px; }
@@ -610,25 +581,6 @@ body {
       <stop offset="0.5" class="stop-amber"/>
       <stop offset="1" class="stop-amber-deep"/>
     </radialGradient>
-    <linearGradient id="tube-glass">
-      <stop offset="0" class="stop-ink" stop-opacity="0.13"/>
-      <stop offset="0.35" class="stop-ink" stop-opacity="0.02"/>
-      <stop offset="1" class="stop-ink" stop-opacity="0.08"/>
-    </linearGradient>
-    <radialGradient id="tube-halo" gradientUnits="userSpaceOnUse" cx="0" cy="62" r="40">
-      <stop offset="0" class="stop-amber" stop-opacity="0.75"/>
-      <stop offset="0.35" class="stop-amber-deep" stop-opacity="0.42"/>
-      <stop offset="1" class="stop-amber-deep" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="tube-core" gradientUnits="userSpaceOnUse" cx="0" cy="66" r="13">
-      <stop offset="0" stop-color="#ffc877" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="#ff9a2e" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="tube-plate">
-      <stop offset="0" stop-color="#15110e"/>
-      <stop offset="0.4" stop-color="#453c34"/>
-      <stop offset="1" stop-color="#15110e"/>
-    </linearGradient>
     <linearGradient id="lever-steel" x2="0" y2="1">
       <stop offset="0" stop-color="#c4bdb0"/>
       <stop offset="0.4" class="stop-steel"/>
@@ -658,13 +610,12 @@ body {
 
     <div class="zone" data-knob="drive" style="--x: 150; --w: 90; --d: 64"></div>
     <div class="zone" data-mode style="--x: 240; --w: 60"></div>
-    <div class="zone" data-knob="bias" style="--x: 300; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="lowcut" style="--x: 370; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="tone" style="--x: 440; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="mix" style="--x: 510; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="output" style="--x: 580; --w: 70; --d: 40"></div>
+    <div class="zone" data-knob="bias" style="--x: 300; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="lowcut" style="--x: 384; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="tone" style="--x: 468; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="mix" style="--x: 552; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="output" style="--x: 636; --w: 84; --d: 40"></div>
 
-    <div class="zone" data-tubes style="--x: 650; --w: 70" aria-hidden="true"></div>
     <div class="zone" data-meters style="--x: 720; --w: 240" aria-hidden="true"></div>
   </section>
 
@@ -955,56 +906,6 @@ const Core = (() => {
       cleanGain: 1 - mix,
       drivenGain: mix,
       outputGain: gain(store.get('output')),
-    };
-  }
-
-  // ---- Tube glow ----------------------------------------------------------
-
-  const GLOW_REST = 0.25;   // the heaters are always on
-  const GLOW_QUIET = -24;   // dB just before the distortion: starts to brighten
-  const GLOW_FULL = 18;     // dB: fully bright
-  const GLOW_COOLING = 0.07; // seconds; a loud note takes about 300 ms to fade
-
-  // Used like a level meter, but heats up fast and cools down slowly.
-  function createTubeGlow() {
-    let heatLeft = 0;
-    let heatRight = 0;
-    const glow = { left: GLOW_REST, right: GLOW_REST }; // reused
-
-    function brightness(heat) {
-      const db = 20 * Math.log10(Math.max(heat, 1e-6));
-      const amount = clamp((db - GLOW_QUIET) / (GLOW_FULL - GLOW_QUIET), 0, 1);
-      return GLOW_REST + (1 - GLOW_REST) * amount;
-    }
-
-    // With reduced motion, the brightness itself drifts, taking about 2 seconds.
-    function update(seconds, reducedMotion) {
-      const follow = reducedMotion ? 1 - Math.exp(-seconds / 0.7) : 1;
-      glow.left += (brightness(heatLeft) - glow.left) * follow;
-      glow.right += (brightness(heatRight) - glow.right) * follow;
-      return glow;
-    }
-
-    return {
-      // Reads samples from `start` to the end of both arrays.
-      advance(left, right, start, sampleRate, reducedMotion = false) {
-        const heating = 1 - Math.exp(-1 / (0.015 * sampleRate));
-        const cooling = 1 - Math.exp(-1 / (GLOW_COOLING * sampleRate));
-        for (let i = start; i < left.length; i++) {
-          const a = Math.abs(left[i]);
-          const b = Math.abs(right[i]);
-          heatLeft += (a - heatLeft) * (a > heatLeft ? heating : cooling);
-          heatRight += (b - heatRight) * (b > heatRight ? heating : cooling);
-        }
-        return update((left.length - start) / sampleRate, reducedMotion);
-      },
-      // Nothing to read: cool down.
-      fall(seconds, reducedMotion = false) {
-        const remaining = Math.exp(-seconds / GLOW_COOLING);
-        heatLeft *= remaining;
-        heatRight *= remaining;
-        return update(seconds, reducedMotion);
-      },
     };
   }
 
@@ -1399,7 +1300,7 @@ const Core = (() => {
 
   return {
     PARAMS, PLAYER_PARAMS, snapshot, restore, CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
-    createStore, createLevelMeter, needleAngle, VOICES, shapeSample, driveSettings, createTubeGlow, limitSample,
+    createStore, createLevelMeter, needleAngle, VOICES, shapeSample, driveSettings, limitSample,
   };
 })();
 </script>
@@ -1620,8 +1521,7 @@ const Sound = (() => {
       for (const voice of voices) voice.update(next, rising ? DRIVE_FAST : DRIVE_SLOW);
     });
 
-    // `push` is the sound just before the distortion, which is what heats the tubes.
-    return { input, output, push: drive };
+    return { input, output };
   }
 
   // ---- Exports ------------------------------------------------------------
@@ -2143,56 +2043,6 @@ const Sound = (() => {
     };
   }
 
-  // ---- Tubes --------------------------------------------------------------
-
-  // One tube, 24 px wide, with its center line at x = 0.
-  const TUBE_DRAWING = `
-    <path class="tube-wire" d="M-5 66V76M5 66V76M0 70V76"/>
-    <path class="tube-filament" d="M-3.5 73V63L0 59.5L3.5 63V73"/>
-    <rect class="tube-plate" x="-7" y="25" width="14" height="35" rx="1.5"/>
-    <path class="tube-rib" d="M-3 25.5V59.5M3 25.5V59.5"/>
-    <path class="tube-wire" d="M-8 22.5H8M-8 62.5H-5M5 62.5H8"/>
-    <path class="tube-glass" d="M-11 80V27C-11 17 -5 14 -1.6 12.5L0 8L1.6 12.5C5 14 11 17 11 27V80Z"/>
-    <path class="tube-shine" d="M-8.3 70V29C-8.3 23 -6.5 19.5 -4.5 17.8"/>
-    <rect class="tube-base" x="-12" y="80" width="24" height="12" rx="1.5"/>`;
-
-  // The same tube, seen by its own light.
-  const TUBE_LIGHT = `
-    <path class="tube-halo" d="M-11 80V27C-11 17 -5 14 -1.6 12.5L0 8L1.6 12.5C5 14 11 17 11 27V80Z"/>
-    <path class="tube-core" d="M-10.5 79.5V54H10.5V79.5Z"/>
-    <path class="tube-hot-edge" d="M-3.5 73V63L0 59.5L3.5 63V73"/>
-    <path class="tube-hot" d="M-3.5 73V63L0 59.5L3.5 63V73"/>
-    <path class="tube-rimlight" d="M-10.6 79V44M10.6 79V44M-11.5 80.4H11.5"/>`;
-
-  // Knows nothing about where its brightness comes from.
-  function createTubes(zone) {
-    const centers = [17, 45];
-    const tubes = element('tubes');
-    tubes.innerHTML = `
-      <svg width="62" height="100">
-        ${centers.map((x) => `<g transform="translate(${x} 1)">${TUBE_DRAWING}</g>`).join('')}
-      </svg>
-      <div class="tube-light">
-        ${centers.map((x) => `<svg class="tube-glow" width="62" height="100">
-          <g transform="translate(${x} 1)">${TUBE_LIGHT}</g></svg>`).join('')}
-      </div>
-      <div class="meter-glass"></div>`;
-    zone.append(tubes);
-    const glows = tubes.querySelectorAll('.tube-glow');
-    const shown = [null, null];
-
-    return {
-      show(left, right) {
-        [left, right].forEach((brightness, i) => {
-          const opacity = brightness.toFixed(3);
-          if (opacity === shown[i]) return;
-          shown[i] = opacity;
-          glows[i].style.opacity = opacity;
-        });
-      },
-    };
-  }
-
   // ---- Sample player ------------------------------------------------------
 
   const ROW_LENGTH = 8;   // sample keys in a row
@@ -2483,8 +2333,6 @@ const Sound = (() => {
     createKnob(zone, store, zone.dataset.knob);
   }
 
-  const tubes = createTubes(document.querySelector('[data-tubes]'));
-
   const meterZone = document.querySelector('[data-meters]');
   const meterLeft = createMeter(meterZone, 'L', 4);
   const meterRight = createMeter(meterZone, 'R', 124);
@@ -2500,15 +2348,12 @@ const Sound = (() => {
   createEffectSelector(playerPanel, panel.dataset.effect, store,
   () => playerStore.set('playing', false));
 
-  let meterTap = null; // these exist once sound has started
-  let tubeTap = null;
+  let meterTap = null; // exists once sound has started
   Sound.createPlayerAudio(playerStore, (context, output) => {
     const drive = Sound.createDriveAudio(context, store);
     const limiter = Sound.createLimiter(context);
     meterTap = Sound.createMeterTap(context);
-    tubeTap = Sound.createMeterTap(context);
     output.connect(drive.input);
-    drive.push.connect(tubeTap.input);
     drive.output.connect(meterTap.input);
     drive.output.connect(limiter.input);
     limiter.output.connect(context.destination);
@@ -2517,7 +2362,6 @@ const Sound = (() => {
   // ---- Animation loop: the only place that draws changes ------------------
 
   const levelMeter = Core.createLevelMeter();
-  const tubeGlow = Core.createTubeGlow();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let previousTime = null;
 
@@ -2525,16 +2369,11 @@ const Sound = (() => {
     drawPending();
     const elapsed = previousTime === null ? 0 : time - previousTime;
     previousTime = time;
-    const listening = meterTap && store.get('power');
-    const levels = listening
+    const levels = meterTap && store.get('power')
       ? meterTap.read(levelMeter, reducedMotion.matches)
       : levelMeter.fall(elapsed / 1000, reducedMotion.matches);
-    const glow = listening
-      ? tubeTap.read(tubeGlow, reducedMotion.matches)
-      : tubeGlow.fall(elapsed / 1000, reducedMotion.matches);
     meterLeft.show(levels.left, levels.peakLeft);
     meterRight.show(levels.right, levels.peakRight);
-    tubes.show(glow.left, glow.right);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

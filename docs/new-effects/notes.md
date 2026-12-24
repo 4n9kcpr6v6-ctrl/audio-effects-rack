@@ -20,21 +20,21 @@ EQ, drive, digitizer, digital delay, Amber Echo, spring reverb. A sample passes 
 |---|---|---|
 | 150-240 | TIME (large knob) | Note lengths only, clicking into place: 1/32, 1/16, 1/8, 1/4, 1/2, 1 bar. Its readout shows the note, such as `1/8.` |
 | 240-300 | FEEL (lever) | STRAIGHT, DOTTED, TRIPLET |
-| 300-370 | FEEDBACK | 0-95% |
-| 370-440 | TONE | High cut on the repeats; 100% is perfectly crisp |
-| 440-510 | STEREO | 0% centred, 50% wide, 100% full ping-pong |
-| 510-580 | MIX | Dry and delay balance |
-| 580-650 | OUT | Final level |
-| 650-720 | Display | Bold element: amber segment digits showing the time in milliseconds only (such as `469` over `MS`), drawn in code. A dot blinks on every repeat |
+| 300-384 | FEEDBACK | 0-95% |
+| 384-468 | TONE | High cut on the repeats; 100% is perfectly crisp |
+| 468-552 | STEREO | 0% centred, 50% wide, 100% full ping-pong |
+| 552-636 | MIX | Dry and delay balance |
+| 636-720 | OUT | Final level |
+
+No display: on 2026-12-24 the user decided every effect shows only its VU meters (720-960), so the segment-digit time display planned at 650-720 is dropped and the small knobs share its room, as on Hot Bottle. When the spec is written, decide whether TIME's readout also shows the milliseconds (such as `1/8.  469 ms`), which the display used to show.
 
 At 96 BPM a 1/4 note is 625 ms; the longest time, a dotted whole bar, is 3750 ms.
 
 ## EQ (agreed so far)
 - A graphic EQ: a row of sliders, one per fixed frequency band. Sliders are a new control type in the rack.
-- Bold element: lamps that glow with how much each band boosts or cuts.
+- No band lamps: on 2026-12-24 the user decided every effect shows only its VU meters, so the planned boost and cut lamps are dropped. The sliders' positions show each band's setting.
 - 15 bands, as many as fit (user's request): the standard two-thirds-octave set, 25, 40, 63, 100, 160, 250, 400, 630 Hz, 1, 1.6, 2.5, 4, 6.3, 10, 16 kHz. About 33 px per band across x = 150-650; OUT at 650-720; meters at 720-960. No window.
 - Each slider: -12 to +12 dB, with a centre detent at 0 and its frequency printed below.
-- Two small lamps per band: the top one lights for boost, the bottom one for cut, brighter the further the slider moves.
 - One shared readout shows a slider's value while it is dragged or focused; screen readers hear each value.
 
 ## Digitizer (agreed so far)
@@ -50,8 +50,8 @@ The lo-fi sound of early samplers and game consoles: fewer bits (grainy noise), 
 | MIX | Dry and digitized balance |
 | OUT | Final level |
 
-- Seven controls: the most that fit beside a 70 px window, at the user's request. A separate DRIVE was dropped because Hot Bottle comes just before the digitizer in the chain. Small knobs sit 68 px apart: x = 150-650, window 650-720, meters 720-960.
-- Bold element: a box filled with glowing amber particles that move with the sound. Fewer bits snap them to a coarser grid as bigger, blockier pixels; a lower rate makes them move in steps; RANDOM makes them jump, freeze or scatter. They settle in silence and stay still with reduced motion.
+- Seven controls, chosen when a 70 px window was planned. A separate DRIVE was dropped because Hot Bottle comes just before the digitizer in the chain. The controls now span x = 150-720 like the other effects, meters 720-960: the large BITS knob in a 90 px zone and six small knobs in 80 px zones.
+- No particle box: on 2026-12-24 the user removed the animated windows from every effect, and this one goes with them. The meters are the lit element. When its spec is written, decide whether the freed room should bring back a control, such as the dropped DRIVE.
 
 ## Still open
 - Nothing for the three effects themselves. Exact positions and sizes go in each spec.

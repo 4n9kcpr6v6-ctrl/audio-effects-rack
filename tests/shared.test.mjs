@@ -30,11 +30,10 @@ const blocks = {
 
 // The only sections that may differ between the pages. Anything else must match exactly.
 const OWN = {
-  styles: ['Tubes', 'Springs'],
-  core: ['Parameters', 'Delay settings', 'Drive settings', 'Tube glow', 'Reverb settings',
-    'Spring sound', 'Spring movement', 'Exports'],
+  styles: [],
+  core: ['Parameters', 'Delay settings', 'Drive settings', 'Reverb settings', 'Spring sound', 'Exports'],
   audio: ['The delay', 'The drive', 'The reverb', 'Exports'],
-  ui: ['Tubes', 'Springs', 'Startup', 'Animation loop: the only place that draws changes'],
+  ui: ['Startup', 'Animation loop: the only place that draws changes'],
 };
 
 for (const name of others) {

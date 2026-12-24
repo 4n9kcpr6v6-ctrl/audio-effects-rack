@@ -13,8 +13,8 @@ Switch between them with the small pointer knob on the sample player.
 | Unit | Effect | Controls | What to listen for |
 |---|---|---|---|
 | **Amber Echo** | Stereo tape delay | IN, TIME, MODE, FEEDBACK, TAPE AGE, TONE, MIX, OUT | Pitch bending as TIME moves, ping-pong echoes, and tape wobble that grows with TAPE AGE |
-| **Hot Bottle** | Stereo tube drive | DRIVE, VOICE, BIAS, LOW CUT, TONE, MIX, OUT | Three voices from warm to fuzz. Two tubes glow harder as each side is pushed |
-| **Long Coil** | Spring reverb | DWELL, DECAY, TANK, DRIP, TONE, MIX, OUT | The "boing" of real springs on drums. The springs in the window move with the reverb |
+| **Hot Bottle** | Stereo tube drive | DRIVE, VOICE, BIAS, LOW CUT, TONE, MIX, OUT | Three voices from warm to fuzz |
+| **Long Coil** | Spring reverb | DWELL, DECAY, TANK, DRIP, TONE, MIX, OUT | The "boing" of real springs on drums |
 
 The sample player plays drums, guitar, keys or all three together.
 

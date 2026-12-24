@@ -53,7 +53,8 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 ## Layout and look
 - Fixed design size: a 1000 x 160 px effect unit above a 1000 x 190 px sample player. `fitPanel` scales the whole rack from 0.75 to 2; below 750 px the page scrolls sideways. No breakpoints.
 - Zones are set with `--x` and `--w`, and knob diameter with `--d`. Exact positions are in section 3 of each spec.
-- Use the `:root` color tokens. Amber is only for things that light up (meters, lamps, tubes); everything else is brown, black, cream or steel.
+- Use the `:root` color tokens. Amber is only for things that light up (meters and lamps); everything else is brown, black, cream or steel.
+- Every effect panel shows only its VU meters: no animated windows, extra displays or level lamps (decided 2026-12-24). Ordinary lamps such as POWER, peak lamps and the player's lamps stay.
 - Let the lit parts be the bold element. Keep everything else quiet: no bounce and no hover effects, except the readout underline.
 - Panel light comes from above. Brushing stays fine and at most 4% opacity.
 - Lettering is uppercase in the condensed font stack. Readouts use the same font with `tabular-nums` and normal-case units, and no box behind them.

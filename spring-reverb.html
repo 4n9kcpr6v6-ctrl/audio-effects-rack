@@ -390,27 +390,6 @@ body {
 }
 .meter .lamp.on::after { opacity: 1; }
 
-/* ---- Springs ---- */
-.springs {
-  position: absolute;
-  left: 4px;
-  top: 30px;
-  width: 62px;
-  height: 100px;
-  border-radius: 5px;
-  background: linear-gradient(#090604, #1a120c);
-  box-shadow: 0 1px 0 rgb(232 220 192 / 0.2), 0 0 0 1px #000;
-}
-.springs svg { position: absolute; inset: 0; }
-.coil-back { fill: none; stroke: #3a352f; stroke-width: 1.5; stroke-linecap: round; }
-.coil-front { fill: none; stroke: url(#coil-steel); stroke-width: 1.9; stroke-linecap: round; }
-.spring-hook { fill: none; stroke: var(--steel); stroke-width: 1.4; stroke-linecap: round; }
-.spring-mount { fill: url(#lever-steel); stroke: #000; stroke-width: 0.6; }
-.spring-bulb { fill: var(--amber-off); stroke: #000; stroke-width: 0.8; }
-/* The bulb's light lies over the springs, so it warms the steel nearest to it. */
-.spring-light { opacity: 0; transition: opacity var(--fade) ease-out; }
-.panel.lit .spring-light { opacity: 1; }
-
 /* ---- Sample player ---- */
 .player { height: 190px; margin-top: 4px; }
 .player .brand { left: 54px; top: 36px; font-size: 10px; }
@@ -602,21 +581,6 @@ body {
       <stop offset="0.5" class="stop-amber"/>
       <stop offset="1" class="stop-amber-deep"/>
     </radialGradient>
-    <radialGradient id="spring-halo" gradientUnits="userSpaceOnUse" cx="31" cy="90" r="50">
-      <stop offset="0" class="stop-amber" stop-opacity="0.6"/>
-      <stop offset="0.3" class="stop-amber-deep" stop-opacity="0.34"/>
-      <stop offset="1" class="stop-amber-deep" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="spring-filament">
-      <stop offset="0" stop-color="#ffe3b3"/>
-      <stop offset="0.5" class="stop-amber"/>
-      <stop offset="1" class="stop-amber-deep"/>
-    </radialGradient>
-    <linearGradient id="coil-steel" gradientUnits="userSpaceOnUse" x1="-8" x2="8">
-      <stop offset="0" stop-color="#4d4841"/>
-      <stop offset="0.4" stop-color="#c4bdb0"/>
-      <stop offset="1" stop-color="#5a544c"/>
-    </linearGradient>
     <linearGradient id="lever-steel" x2="0" y2="1">
       <stop offset="0" stop-color="#c4bdb0"/>
       <stop offset="0.4" class="stop-steel"/>
@@ -644,15 +608,14 @@ body {
       <p class="subtitle">SPRING REVERB</p>
     </div>
 
-    <div class="zone" data-knob="dwell" style="--x: 150; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="decay" style="--x: 220; --w: 90; --d: 64"></div>
-    <div class="zone" data-mode style="--x: 310; --w: 60"></div>
-    <div class="zone" data-knob="drip" style="--x: 370; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="tone" style="--x: 440; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="mix" style="--x: 510; --w: 70; --d: 40"></div>
-    <div class="zone" data-knob="output" style="--x: 580; --w: 70; --d: 40"></div>
+    <div class="zone" data-knob="dwell" style="--x: 150; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="decay" style="--x: 234; --w: 90; --d: 64"></div>
+    <div class="zone" data-mode style="--x: 324; --w: 60"></div>
+    <div class="zone" data-knob="drip" style="--x: 384; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="tone" style="--x: 468; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="mix" style="--x: 552; --w: 84; --d: 40"></div>
+    <div class="zone" data-knob="output" style="--x: 636; --w: 84; --d: 40"></div>
 
-    <div class="zone" data-springs style="--x: 650; --w: 70" aria-hidden="true"></div>
     <div class="zone" data-meters style="--x: 720; --w: 240" aria-hidden="true"></div>
   </section>
 
@@ -1033,52 +996,6 @@ const Core = (() => {
       }
       return [side, sound];
     }));
-  }
-
-  // ---- Spring movement ----------------------------------------------------
-
-  const SHAKE_QUIET = -60;     // dB, reverb alone: the springs start to move
-  const SHAKE_FULL = -16;      // dB: they move as far as they can
-  const SHAKE_SETTLING = 0.08; // seconds; they come to rest about 400 ms after power off
-
-  // Used like a level meter. Gives each spring an amount of movement from 0 to 1.
-  function createSpringShake() {
-    let levelLeft = 0;
-    let levelRight = 0;
-    const shake = { left: 0, right: 0 }; // reused
-
-    function amount(level) {
-      const db = 20 * Math.log10(Math.max(level, 1e-6));
-      return clamp((db - SHAKE_QUIET) / (SHAKE_FULL - SHAKE_QUIET), 0, 1) ** 2.5; // the power sets loud apart from quiet
-    }
-
-    function update(reducedMotion) {
-      shake.left = reducedMotion ? 0 : amount(levelLeft);
-      shake.right = reducedMotion ? 0 : amount(levelRight);
-      return shake;
-    }
-
-    return {
-      // Reads samples from `start` to the end of both arrays.
-      advance(left, right, start, sampleRate, reducedMotion = false) {
-        const rising = 1 - Math.exp(-1 / (0.012 * sampleRate));
-        const settling = 1 - Math.exp(-1 / (SHAKE_SETTLING * sampleRate));
-        for (let i = start; i < left.length; i++) {
-          const a = Math.abs(left[i]);
-          const b = Math.abs(right[i]);
-          levelLeft += (a - levelLeft) * (a > levelLeft ? rising : settling);
-          levelRight += (b - levelRight) * (b > levelRight ? rising : settling);
-        }
-        return update(reducedMotion);
-      },
-      // Nothing to read: settle.
-      fall(seconds, reducedMotion = false) {
-        const remaining = Math.exp(-seconds / SHAKE_SETTLING);
-        levelLeft *= remaining;
-        levelRight *= remaining;
-        return update(reducedMotion);
-      },
-    };
   }
 
   // ---- Limiter ------------------------------------------------------------
@@ -1472,7 +1389,7 @@ const Core = (() => {
 
   return {
     PARAMS, PLAYER_PARAMS, snapshot, restore, CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
-    createStore, createLevelMeter, needleAngle, reverbSettings, TANKS, prepareTank, renderSpring, createSpringShake, limitSample,
+    createStore, createLevelMeter, needleAngle, reverbSettings, TANKS, prepareTank, renderSpring, limitSample,
   };
 })();
 </script>
@@ -1746,8 +1663,7 @@ const Sound = (() => {
       glide(context, level.gain, next.outputGain);
     });
 
-    // `springs` is the reverb alone, which is what shakes them.
-    return { input, output, springs: tone };
+    return { input, output };
   }
 
   // ---- Exports ------------------------------------------------------------
@@ -2269,74 +2185,6 @@ const Sound = (() => {
     };
   }
 
-  // ---- Springs ------------------------------------------------------------
-
-  const COILS = 15;
-  const COIL_PITCH = 4.4;
-
-  // Each coil is its own group, so that it can move by itself.
-  function springDrawing(x) {
-    const coils = Array.from({ length: COILS }, (_, i) => `
-      <g class="coil"><g transform="translate(0 ${(16 + i * COIL_PITCH).toFixed(1)})">
-        <path class="coil-back" d="M7 2.6C7 5 -7 4.6 -7 ${COIL_PITCH}"/>
-        <path class="coil-front" d="M-7 0C-7 3 7 4 7 2.6"/>
-      </g></g>`).join('');
-    const end = 16 + COILS * COIL_PITCH;
-    return `<g transform="translate(${x} 0)">
-      <path class="spring-hook" d="M0 8V12C0 14 -7 13 -7 16M-7 ${end}C-7 ${end + 3} 0 ${end + 1} 0 ${end + 4}V${end + 7}"/>
-      ${coils}
-      <rect class="spring-mount" x="-5" y="5.5" width="10" height="4" rx="1"/>
-      <rect class="spring-mount" x="-5" y="${end + 6}" width="10" height="4" rx="1"/>
-    </g>`;
-  }
-
-  const RIPPLE_SPEED = 2 * Math.PI * 6.5; // ripples each second
-  const RIPPLE_STEP = 0.75;  // how far each coil lags behind the one above
-  const RIPPLE_WIDTH = 2.7;  // px sideways
-  const RIPPLE_HEIGHT = 1.2; // px up and down, so the coils bunch and spread
-
-  // Knows nothing about where its movement comes from.
-  function createSprings(zone) {
-    const springs = element('springs');
-    springs.innerHTML = `
-      <svg width="62" height="100">
-        ${springDrawing(17)}${springDrawing(45)}
-        <circle class="spring-bulb" cx="31" cy="90" r="3.2"/>
-      </svg>
-      <svg class="spring-light" width="62" height="100">
-        <rect width="62" height="100" rx="5" fill="url(#spring-halo)"/>
-        <circle cx="31" cy="90" r="2.8" fill="url(#spring-filament)"/>
-      </svg>
-      <div class="meter-glass"></div>`;
-    zone.append(springs);
-    const coils = [...springs.querySelectorAll('.coil')];
-    const sides = [coils.slice(0, COILS), coils.slice(COILS)];
-    const still = [true, true];
-    let phase = 0;
-
-    return {
-      // Each amount is from 0 (still) to 1. A ripple runs down the spring; the hooks hold its ends.
-      show(left, right, seconds) {
-        phase = (phase + RIPPLE_SPEED * seconds) % (2 * Math.PI);
-        [left, right].forEach((amount, side) => {
-          if (amount === 0 && still[side]) return;
-          still[side] = amount === 0;
-          sides[side].forEach((coil, i) => {
-            if (amount === 0) {
-              coil.style.transform = '';
-              return;
-            }
-            const reach = amount * Math.sin(Math.PI * (i + 0.5) / COILS);
-            const angle = phase - i * RIPPLE_STEP + side; // the two never move as one
-            const x = RIPPLE_WIDTH * reach * Math.sin(angle);
-            const y = RIPPLE_HEIGHT * reach * Math.cos(angle);
-            coil.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
-          });
-        });
-      },
-    };
-  }
-
   // ---- Sample player ------------------------------------------------------
 
   const ROW_LENGTH = 8;   // sample keys in a row
@@ -2627,8 +2475,6 @@ const Sound = (() => {
     createKnob(zone, store, zone.dataset.knob);
   }
 
-  const springs = createSprings(document.querySelector('[data-springs]'));
-
   const meterZone = document.querySelector('[data-meters]');
   const meterLeft = createMeter(meterZone, 'L', 4);
   const meterRight = createMeter(meterZone, 'R', 124);
@@ -2644,15 +2490,12 @@ const Sound = (() => {
   createEffectSelector(playerPanel, panel.dataset.effect, store,
   () => playerStore.set('playing', false));
 
-  let meterTap = null; // these exist once sound has started
-  let springTap = null;
+  let meterTap = null; // exists once sound has started
   Sound.createPlayerAudio(playerStore, (context, output) => {
     const reverb = Sound.createReverbAudio(context, store);
     const limiter = Sound.createLimiter(context);
     meterTap = Sound.createMeterTap(context);
-    springTap = Sound.createMeterTap(context);
     output.connect(reverb.input);
-    reverb.springs.connect(springTap.input);
     reverb.output.connect(meterTap.input);
     reverb.output.connect(limiter.input);
     limiter.output.connect(context.destination);
@@ -2661,7 +2504,6 @@ const Sound = (() => {
   // ---- Animation loop: the only place that draws changes ------------------
 
   const levelMeter = Core.createLevelMeter();
-  const springShake = Core.createSpringShake();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let previousTime = null;
 
@@ -2669,16 +2511,11 @@ const Sound = (() => {
     drawPending();
     const elapsed = previousTime === null ? 0 : time - previousTime;
     previousTime = time;
-    const listening = meterTap && store.get('power');
-    const levels = listening
+    const levels = meterTap && store.get('power')
       ? meterTap.read(levelMeter, reducedMotion.matches)
       : levelMeter.fall(elapsed / 1000, reducedMotion.matches);
-    const shake = listening
-      ? springTap.read(springShake, reducedMotion.matches)
-      : springShake.fall(elapsed / 1000, reducedMotion.matches);
     meterLeft.show(levels.left, levels.peakLeft);
     meterRight.show(levels.right, levels.peakRight);
-    springs.show(shake.left, shake.right, elapsed / 1000);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

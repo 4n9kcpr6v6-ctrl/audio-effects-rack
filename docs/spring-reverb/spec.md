@@ -10,7 +10,7 @@ It is a separate page, `spring-reverb.html`, complete in itself. It reuses the d
 
 ### Goals
 - Sound like springs, not a hall: a "boing" on sharp sounds and a fluttering tail.
-- Show the springs moving, and still moving after the sound stops.
+- ~~Show the springs moving, and still moving after the sound stops.~~ Removed on 2026-12-24 at the user's request: the spring window is gone, and the meters show the reverb.
 - Look like it came from the same maker as the other two, but be recognizable at a glance.
 
 ### Non-goals
@@ -42,36 +42,27 @@ The unit is 1000 x 160 px, with the sample player 4 px below, as on the delay.
 |---|---|---|
 | Left rack ear | 0-40 | 40 |
 | Brand and POWER | 40-150 | 110 |
-| DWELL | 150-220 | 70 |
-| DECAY | 220-310 | 90 |
-| TANK | 310-370 | 60 |
-| DRIP | 370-440 | 70 |
-| TONE | 440-510 | 70 |
-| MIX | 510-580 | 70 |
-| OUT | 580-650 | 70 |
-| Spring window | 650-720 | 70 |
+| DWELL | 150-234 | 84 |
+| DECAY | 234-324 | 90 |
+| TANK | 324-384 | 60 |
+| DRIP | 384-468 | 84 |
+| TONE | 468-552 | 84 |
+| MIX | 552-636 | 84 |
+| OUT | 636-720 | 84 |
 | Meters | 720-960 | 240 |
 | Right rack ear | 960-1000 | 40 |
 
 - DECAY is the large knob, 64 px. The others are 40 px.
 - TANK is the same three-position lever as MODE, with the rows SHORT, MEDIUM and LONG.
 - Brand lettering is `LONG COIL` over `SPRING REVERB`. The longer `STEREO SPRING REVERB` crowds the DWELL knob.
-- The spring window is 62 x 100 px, at x = 654-716 and y = 30-130, in the same place as the drive's tubes.
+- The controls span x = 150-720, like the delay's. The spring window that stood at 650-720 was removed on 2026-12-24 at the user's request and its space shared among the small knobs, whose zones grew from 70 to 84 px.
 - DECAY ticks mark 0.5, 1, 2 and 5 seconds.
 
 ## 4. Visual design
 
-The delay's color tokens, type, knobs and light apply. One thing sets this unit apart:
+The delay's color tokens, type, knobs and light apply, with the meters as the lit element.
 
-- **The spring window.** A recessed opening with a dark bezel and two steel springs, left and right, stretched from a hook at the top to a hook at the bottom. A small amber bulb low in the window lights them from below. The springs are steel; only the bulb's light is amber.
-
-### Spring movement
-- Each spring shakes with the reverb on its own side, so it keeps moving after the sound stops and settles as the tail fades.
-- A ripple travels along the coils, up to 3 px from rest. Louder reverb makes it wider.
-- Each coil moves by `transform` only. In silence the springs are completely still.
-- The bulb warms up over 1.2 s with power and fades out over 400 ms.
-- With power off, the springs settle within about half a second.
-- With reduced motion requested, the springs stay still.
+The spring window and its moving springs were removed on 2026-12-24 at the user's request. They showed two steel springs, lit by a small amber bulb, that rippled with the reverb on each side.
 
 ## 5. Interaction
 
@@ -80,7 +71,6 @@ Section 5 of the delay's spec applies in full. The differences are:
 - TANK works like MODE. Its positions are announced as "Short", "Medium" and "Long".
 - DECAY is announced in seconds, such as "2 seconds", and accepts `2`, `2.0 s` or `2s`.
 - Tab order is POWER, DWELL, DECAY, TANK, DRIP, TONE, MIX, OUT, sample keys, effect selector, PLAY, STOP.
-- The springs, like the meters, are hidden from assistive technology.
 
 ## 6. Meters
 
@@ -95,17 +85,14 @@ The same two meters as the delay, measuring the sound after OUT and before the l
 | `PARAMS` | The table in section 2 |
 | `reverbSettings` | Turns knob values into gains and filter frequencies |
 | `prepareTank`, `renderSpring` | Generate the sound of the springs struck once: slowly for each tank, then quickly for each DECAY and DRIP |
-| `createReverbAudio` | The effect: one input, one output, and the reverb alone for the springs |
-| `createSpringShake` | Turns the reverb's level into an amount of movement for each side |
-| `createSprings` | Draws the spring window; accepts an amount of movement for each side |
+| `createReverbAudio` | The effect: one input and one output |
 
 ## 8. Acceptance criteria
 
 ### Look and controls
 - [x] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
 - [x] Every knob supports every input the delay's knobs do, by mouse and keyboard.
-- [x] Amber appears only on the meters, lamps and the window's bulb light.
-- [x] Each spring follows its own side, keeps moving after STOP, and is still in silence.
+- [x] Amber appears only on the meters and lamps. (Before 2026-12-24 also the spring window's bulb, since removed.)
 
 ### Sound
 - [x] Each knob and TANK measurably changes the output.
