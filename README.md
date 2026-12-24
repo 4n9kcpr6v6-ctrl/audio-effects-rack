@@ -30,6 +30,37 @@ The most involved part of the project is the shared sample player, and how it le
 - **No clicks.** Every connection fades in and out, so routes, switches and samples change smoothly while playing. A steady loudness rule (about -24 LUFS per sample, each at 1/sqrt(n) of n) keeps the mix level whether one or five play.
 - **Settings follow you.** Effect settings, routes and the keys that are down are kept between pages and reloads, and pages open in other tabs follow along.
 
+## Next steps: requirements roadmap
+
+The next version rebuilds the rack on **Svelte** and **WebAssembly**, with more technologies to be added later. The requirements below are written the way a business analyst would hand them to a team: an epic for each goal, then numbered requirements with a user story, acceptance criteria, a priority (MoSCoW: Must, Should, Could) and dependencies. The figures to beat are today's, measured on an Apple M4 Pro.
+
+### Epics
+
+| Epic | Goal | Business value |
+|---|---|---|
+| E1. Svelte interface | Build every control as a reusable component, driven by the same settings tables | New effects take less code and fewer mistakes; the interface does less work per frame |
+| E2. WebAssembly sound | Move the sound work written in JavaScript to compiled code | No pauses when a sound is first made, and room for heavier custom effects |
+| E3. More to come | Further technologies, chosen later | To be defined |
+
+### Requirements
+
+| ID | User story | Acceptance criteria | Priority | Depends on |
+|---|---|---|---|---|
+| R1.1 | As a developer, I want each control type (knob, slider, lever, lamp, meter, sample key) to be one Svelte component, generated from the effect's settings table, so that adding an effect needs no hand-written markup | One component per control type; every page built from them; every current logic and browser check passes | Must | - |
+| R1.2 | As a listener, I want the interface to stay smooth while sound plays, so that dragging never interrupts the audio | 60 fps while dragging in the worst case (five routes, every effect on); no more than one update per control per frame | Must | R1.1 |
+| R1.3 | As a visitor, I want the pages to keep working as they do today, so that nothing is lost in the rebuild | Each page still opens from disk, makes no network requests except presets, and is no slower to load | Must | R1.1 |
+| R2.1 | As a listener, I want a sample to start the moment I press its key, so that the mix stays in time | Generating a sample takes under 20 ms (today up to 107 ms, for PAD) and never blocks the page | Must | - |
+| R2.2 | As a listener, I want the digitizer to run without dropouts, so that a lo-fi sound never stutters | BIT DUST runs in an AudioWorklet on compiled code, with no garbage collection while playing; at most 1% of a core per copy | Should | R2.1 |
+| R2.3 | As a listener on a slower computer, I want the drive to cost less, so that big mixes still play | The drive runs only its selected voice in a custom processor; its share of the worst case drops by at least half (today 1.7% of a core per copy) | Could | R2.2 |
+| R2.4 | As a developer, I want the spring tanks prepared off the page's thread, so that switching TANK never drops a frame | Preparing a tank (today about 30 ms) happens in a worker or in compiled code, with no frame over 17 ms | Could | R2.1 |
+
+### How Svelte and WebAssembly change the audio's efficiency
+
+Most of the sound already runs in the browser's own audio nodes (the EQ's filters, the drive's shapers, the delay lines and the reverb's convolver), which are compiled code on a separate audio thread. Neither technology makes those faster. The gains are in the work around them:
+
+- **WebAssembly speeds up the sound work written in JavaScript.** It runs compiled code at close to native speed, can use SIMD to process several samples at once, and has no garbage collector to pause it. Generating a sample today takes 14-107 ms on the page's thread, long enough to delay a key pressed while playing; in WebAssembly it should take a fraction of that (to be measured, R2.1). Inside an AudioWorklet it also makes custom effects safe on the audio thread, where a pause of a few milliseconds is an audible dropout (R2.2), and lets the drive run one voice instead of all three at once (R2.3).
+- **Svelte makes the interface cheaper, which protects the sound indirectly.** It compiles each component into direct page updates, with no virtual DOM to compare and only a small runtime. The page's thread also sends every audio change, so fewer slow frames mean steadier timing. Today's hand-written frame loop is already lean, so the main gain is structure: one component per control, generated from the settings tables, instead of code copied into every page.
+
 ## Technical highlights
 
 - **No dependencies, no build step and no audio files.** Each effect is one HTML file with inline CSS, JavaScript and SVG. The page works when opened straight from disk.
@@ -76,11 +107,13 @@ Built with [Claude Code](https://claude.com/claude-code).
 
 This is a proof of concept. It is built and tested in desktop Chrome; Firefox and Safari still need a full check, and there is no phone layout yet.
 
-Coming next, in this order:
+Coming next for this version, in this order:
 
 1. Two more effects: a clean digital delay and a digitizer.
 2. Presets saved to a Neo4j graph database through a GraphQL endpoint, served by a Vercel serverless function.
 3. Recorded loops for the sixteen sample keys that are still waiting.
+
+After that, the rebuild described in the requirements roadmap above.
 
 ## Contact
 

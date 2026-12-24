@@ -26,7 +26,7 @@ Specified on 2026-12-23 in `docs/presets/`, with kept settings between pages. Aw
 Designed on 2026-12-23: QUARTZ LINE (digital delay), SLIDE RULE (graphic EQ) and BIT DUST (digitizer). Notes in `docs/new-effects/notes.md`; order in `docs/roadmap.md`.
 
 ## A Svelte version
-Noted on 2026-12-23, for some time later: build something like this rack in Svelte. No spec yet; one will be written when the user starts it. Until then this project stays plain HTML with no build step, as the root `CLAUDE.md` requires.
+Noted on 2026-12-23, for some time later: build something like this rack in Svelte. No spec yet; one will be written when the user starts it. On 2026-12-24 the user added WebAssembly, with more technologies to come; the README's "Next steps: requirements roadmap" holds the first requirements (R1.1-R2.4) and the efficiency reasoning. Until then this project stays plain HTML with no build step, as the root `CLAUDE.md` requires.
 
 ## Effect selector knob: a slight glitch
 Noted on 2026-12-23, after phase 2 of the sample player: the user saw a slight glitch in the new effect selector knob, to adjust later. Ask what it looked like and when it happens (clicking the knob, clicking a name, the arrow keys, coming Back, or a lamp) before changing anything.
