@@ -1,6 +1,6 @@
 # Stereo Digital Delay: Specification
 
-Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); phases 1-3 built; phase 3 (acceptance) in review. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
+Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); complete (step 5 of `docs/roadmap.md`); Firefox and Safari still to be checked. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
 
 ## 1. Overview
 

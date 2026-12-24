@@ -26,7 +26,7 @@ audio01/
 - **Test:** repeats exactly on time for all 18 combinations; feedback ratios; TONE at 100% unfiltered; STEREO at 0, 50 and 100%; crossfades with no click or pitch change, with live sound; shared copies; worst-case load with five effects.
 - **Your review:** play every sample with a few times and feels, and change TIME while it plays. Expect a round of adjustment by ear.
 
-### Phase 3: Acceptance (built, in review)
+### Phase 3: Acceptance (complete)
 - **Build:** fixes from the full checklist; the README, roadmap and root `CLAUDE.md` updated.
 - **Test:** section 8 of the spec, and every page's earlier checks, in Chrome.
 - **Your review:** the finished unit. Once you accept it, I merge it into `main` locally.
