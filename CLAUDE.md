@@ -27,7 +27,8 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 ## Workflow
 - **Always use the `frontend-design` skill when adding or modifying UI elements.** If it is unavailable, say so before continuing. Where its advice conflicts with the spec, the spec wins.
 - Read the effect's `spec.md` and `plan.md` before changing layout, parameters, state, interaction or file structure. Agree any departure from the spec first, then update the spec with the code.
-- Build one phase of `plan.md` at a time and wait for a go-ahead before the next.
+- Build one phase of `plan.md` at a time and wait for a go-ahead before the next. Ask to commit at the end of each phase, and commit before starting the next.
+- Build each step on its own branch. Once the user accepts the work, merge it into `main` locally without asking. Push only when the user asks: every push to `main` publishes the live site.
 - Run the tests after changing `core`. Check visual changes at 700, 1000 and 2000 px wide, with no console errors and no network requests other than `/api/graphql`.
 
 ## Constraints

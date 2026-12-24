@@ -56,7 +56,7 @@ Never paste the password into the chat.
 ### Phase 4: Live and acceptance
 - **Build:** fixes from section 8 of the spec; updates to the README and `CLAUDE.md`.
 - **Test:** section 8 on the Vercel preview, then every page's earlier checks.
-- **Your review:** try it on the preview. After your go-ahead I merge `presets` into `main`, which publishes it.
+- **Your review:** try it on the preview. Once you accept it, I merge `presets` into `main` locally; it is published when you ask me to push.
 
 ## Risks
 

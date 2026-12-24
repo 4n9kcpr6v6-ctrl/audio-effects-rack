@@ -3,7 +3,7 @@
 Shared rules are in the root `CLAUDE.md`. These apply to the shared player, the selector, effects playing together and routing.
 
 - The spec and plan are approved. Build in the order of `docs/roadmap.md`, one phase at a time, and stop for review after each.
-- Work on the `sample-player` branch; merge into `main` only with the user's go-ahead.
+- Work on the `sample-player` branch. Once the user accepts the work, merge it into `main` locally without asking; push only when asked.
 - The player and selector are shared code: identical in every page.
 - `EFFECTS` is the only list of effects, their order and their selector positions.
 - The player never knows any effect's settings. It only routes samples to effects by ID.
