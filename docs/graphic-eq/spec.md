@@ -1,6 +1,6 @@
 # Stereo Graphic Equalizer: Specification
 
-Status: approved on 2026-12-24, written from the step 4 interview (`docs/new-effects/notes.md`); phases 1 and 2 built; phase 2 in review. Product name: **SLIDE RULE**, subtitle **GRAPHIC EQUALIZER**, selector label **EQ**.
+Status: approved on 2026-12-24, written from the step 4 interview (`docs/new-effects/notes.md`); phases 1-3 built; phase 3 (acceptance) in review. Product name: **SLIDE RULE**, subtitle **GRAPHIC EQUALIZER**, selector label **EQ**.
 
 ## 1. Overview
 
@@ -114,22 +114,24 @@ The selector's EQ position becomes a built effect: `page: 'graphic-eq.html'`, `s
 
 ## 8. Acceptance criteria
 
+Checked on 2026-12-24 in Chrome. Touch was tested with simulated touch events, not on a touchscreen.
+
 ### Look and controls
-- [ ] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
-- [ ] Every slider works by mouse, touch and keyboard, including the detent, double-click and typing.
-- [ ] Amber appears only on the meters and lamps.
+- [x] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
+- [x] Every slider works by mouse, touch and keyboard, including the detent, double-click and typing.
+- [x] Amber appears only on the meters and lamps.
 
 ### Sound
-- [ ] With every slider at 0, the sound passes unchanged.
-- [ ] Each band at full boost raises its own frequency by 12 dB (6 dB at ±6), within 0.5 dB, and its neighbours' frequencies by less.
-- [ ] Small moves are broad and gentle; large ones are narrower, as on vintage graphic EQs.
-- [ ] Switching RANGE halves or doubles every band without moving a slider.
-- [ ] No clicks when sliders, RANGE, OUT or POWER change, with live sound.
-- [ ] The EQ shares copies like the echo and spring, and five routes with all four effects on stay within 20% of a core.
+- [x] With every slider at 0, the sound passes unchanged.
+- [x] Each band at full boost raises its own frequency by 12 dB (6 dB at ±6), within 0.5 dB, and its neighbours' frequencies by less.
+- [x] Small moves are broad and gentle; large ones are narrower, as on vintage graphic EQs.
+- [x] Switching RANGE halves or doubles every band without moving a slider.
+- [x] No clicks when sliders, RANGE, OUT or POWER change, with live sound.
+- [x] The EQ shares copies like the echo and spring, and five routes with all four effects on stay within 20% of a core.
 
 ### Delivery
-- [ ] The EQ's page opens from the selector on every page, and its lamp, routes and settings work everywhere.
-- [ ] Every page passes its earlier checks, from disk, with no console errors or network requests, at 60 fps in Chrome.
+- [x] The EQ's page opens from the selector on every page, and its lamp, routes and settings work everywhere.
+- [x] Every page passes its earlier checks, from disk, with no console errors or network requests, at 60 fps in Chrome.
 - [ ] Later: the same in Firefox and Safari.
 
 ## 9. Audio
@@ -148,7 +150,7 @@ Signal path: 15 peaking filters in series, one per band, then OUT, meters, limit
 | POWER | Off passes the sound through unchanged, as on every effect |
 
 - **Proportional width:** each band's width depends on how far it is moved, as on vintage graphic EQs. Near 0 a band is about two octaves wide (Q about 0.7); at a full 12 dB it narrows to two-thirds of an octave (Q about 2.1), following `Q = 0.7 * 3^(|boost| / 12)`. Measured: a +2 dB move is 1.6 octaves wide at half height, a +12 dB one 0.7 octaves.
-- **Neighbours add up**, as on vintage graphic EQs: with every band at +6 dB, the curve reaches 10.5-13.8 dB between 100 Hz and 8 kHz. Narrower bands would stack less but make small moves sharper; the choice is made by ear in the phase 2 review.
+- **Neighbours add up**, as on vintage graphic EQs: with every band at +6 dB, the curve reaches 10.5-13.8 dB between 100 Hz and 8 kHz. Narrower bands would stack less but make small moves sharper. In the phase 2 review (2026-12-24) the user kept these widths.
 - Gains and widths glide with the rack's smoothing rules, so moving a slider never clicks.
 - The EQ is linear: it only scales and adds the sound. So samples share one copy whenever the rest of their route matches (section 9 of `docs/sample-player/spec.md`); as the first effect, it needs one copy for each different route after it.
 - Boosts can raise the level a lot. The limiter keeps the sound below -1 dBFS, and OUT brings it back down.

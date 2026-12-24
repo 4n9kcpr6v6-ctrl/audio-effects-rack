@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: approved on 2026-12-23; steps 1-3 complete, step 4 next. The order in which everything agreed on 2026-12-23 gets built. Each step has its own spec and plan and is built one phase at a time, with a review after each phase.
+Status: approved on 2026-12-23; steps 1-3 complete, step 4 (SLIDE RULE) built and in review. The order in which everything agreed on 2026-12-23 gets built. Each step has its own spec and plan and is built one phase at a time, with a review after each phase.
 
 Each step is built on its own git branch. `main` is the live site, so a step is merged into it only after the user accepts it.
 

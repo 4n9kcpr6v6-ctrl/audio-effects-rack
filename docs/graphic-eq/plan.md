@@ -16,17 +16,17 @@ audio01/
 
 ## Phases
 
-### Phase 1: Panel and sliders
+### Phase 1: Panel and sliders (complete)
 - **Build:** `graphic-eq.html` from the shared parts, with `EFFECT_PARAMS.eq`, the zones and lettering, `createSlider` and `createSliderBank` with every input and the shared readout, the RANGE lever and OUT. The selector's EQ position becomes a link on every page. The sound still passes through clean.
 - **Test:** parameter and scaling tests (positions, RANGE, steps, typing), the shared-code test over four pages, every slider input by mouse, touch and keyboard, the detent, screenshots at 700, 1000 and 2000 px, and accessibility.
 - **Your review:** the look and feel of the sliders: cap, slot, ticks, detent and drag speed. They are cheapest to change now.
 
-### Phase 2: The EQ
+### Phase 2: The EQ (complete)
 - **Build:** `EQ_BANDS`, `eqSettings` and `createEqAudio` with proportional width, in every page, and the EQ as a linear effect in the router.
 - **Test:** flat at 0; each band's peak and its neighbours'; RANGE halves the curve; no clicks with live sound; the router shares EQ copies; worst-case load with four effects.
 - **Your review:** play every sample through bold and gentle curves. Expect a round of adjustment by ear.
 
-### Phase 3: Acceptance
+### Phase 3: Acceptance (built, in review)
 - **Build:** fixes from the full checklist; the README, roadmap and root `CLAUDE.md` updated.
 - **Test:** section 8 of the spec, and every page's earlier checks, in Chrome.
 - **Your review:** the finished unit.
