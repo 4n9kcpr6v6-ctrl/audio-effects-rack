@@ -31,11 +31,22 @@ No display: on 2026-12-24 the user decided every effect shows only its VU meters
 At 96 BPM a 1/4 note is 625 ms; the longest time, a dotted whole bar, is 3750 ms.
 
 ## EQ (agreed so far)
+The spec is now `docs/graphic-eq/spec.md`, which wins where it differs from these notes.
+
 - A graphic EQ: a row of sliders, one per fixed frequency band. Sliders are a new control type in the rack.
 - No band lamps: on 2026-12-24 the user decided every effect shows only its VU meters, so the planned boost and cut lamps are dropped. The sliders' positions show each band's setting.
 - 15 bands, as many as fit (user's request): the standard two-thirds-octave set, 25, 40, 63, 100, 160, 250, 400, 630 Hz, 1, 1.6, 2.5, 4, 6.3, 10, 16 kHz. About 33 px per band across x = 150-650; OUT at 650-720; meters at 720-960. No window.
 - Each slider: -12 to +12 dB, with a centre detent at 0 and its frequency printed below.
 - One shared readout shows a slider's value while it is dragged or focused; screen readers hear each value.
+
+Decided in the step 4 interview (2026-12-24):
+- Slider caps: black Bakelite with a cream line across, matching the knobs and sample keys.
+- The shared readout sits in the left column, under SLIDE RULE / GRAPHIC EQUALIZER and above POWER, such as `1.6 kHz  +3.5 dB`.
+- Band sound: vintage proportional Q, broad and gentle at small boosts and cuts, narrower at large ones.
+- A RANGE lever, ±6 dB or ±12 dB, like the other units' mode switches.
+- Switching RANGE keeps every slider where it is, so the curve keeps its shape and doubles or halves in strength, as on hardware.
+- Layout: sliders 30 px apart at x 150-600, RANGE at 600-660, OUT at 660-720, meters at 720-960. This replaces the 33 px bands above.
+- Sliders have the knobs' extras: double-click returns to 0, and Enter or clicking the readout opens it for typing a value.
 
 ## Digitizer (agreed so far)
 The lo-fi sound of early samplers and game consoles: fewer bits (grainy noise), a lower sample rate (stair-steps and metallic folded-back tones), filtering, hiss with a gate, and randomness.

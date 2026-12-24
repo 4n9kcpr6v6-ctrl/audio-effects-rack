@@ -9,7 +9,8 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
 | Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Kept settings complete; presets come at step 7 of the roadmap |
 | 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Phases 1-4 complete; phase 5 waits for the provided samples |
-| QUARTZ LINE, SLIDE RULE, BIT DUST | new pages | `docs/new-effects/notes.md` | Designed; specs written when each starts |
+| SLIDE RULE, graphic EQ | `graphic-eq.html` | `docs/graphic-eq/` | Approved; phase 1 in progress (step 4) |
+| QUARTZ LINE, BIT DUST | new pages | `docs/new-effects/notes.md` | Designed; specs written when each starts |
 
 - `docs/roadmap.md`: the order in which the planned work is built.
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.
