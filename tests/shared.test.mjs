@@ -31,8 +31,8 @@ const blocks = {
 // The only sections that may differ between the pages. Anything else must match exactly.
 const OWN = {
   styles: [],
-  core: ['Parameters', 'Delay settings', 'Drive settings', 'Reverb settings', 'Spring sound', 'Exports'],
-  audio: ['The delay', 'The drive', 'The reverb', 'Exports'],
+  core: ['Exports'], // which effect the page shows as PARAMS
+  audio: [],
   ui: ['Startup', 'Animation loop: the only place that draws changes'],
 };
 
@@ -50,6 +50,8 @@ for (const name of others) {
       }
     }
     assert.deepEqual(loadCore(page).PLAYER_PARAMS, loadCore(first).PLAYER_PARAMS);
+    // Every effect's settings are on every page, for effects playing together.
+    assert.deepEqual(loadCore(page).EFFECT_PARAMS, loadCore(first).EFFECT_PARAMS);
   });
 }
 

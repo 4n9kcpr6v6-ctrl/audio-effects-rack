@@ -285,7 +285,7 @@ The three parts share a key and tempo. Every clip peaks at -10 dBFS and loops wi
 - Audio starts only when PLAY is pressed, as browsers require.
 - Changing the sample while playing switches at the same point in the loop, so it stays in time. Echoes of the old sample ring out.
 - STOP ends the clip, and its echoes ring out.
-- POWER off silences the output within 50 ms and clears the echoes. Playback continues silently, so turning power on brings the sound back.
+- POWER off silences the output within 50 ms and clears the echoes. Playback continues silently, so turning power on brings the sound back. Since step 3 of the roadmap (2026-12-24), off passes the sound through unchanged instead: see section 9 of `docs/sample-player/spec.md`.
 - The sample keys are a radio group, PLAY is a toggle button and STOP is a button. In tab order they follow OUT: sample, PLAY, STOP.
 
 ### Effect

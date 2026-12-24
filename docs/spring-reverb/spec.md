@@ -110,7 +110,7 @@ The same two meters as the delay, measuring the sound after OUT and before the l
 
 ## 9. Audio and switching
 
-The sample player, its clips and its playback rules are the same as in section 9 of the delay's spec. As there, STOP lets the reverb ring out, and POWER off silences the output within 50 ms and clears the tail.
+The sample player, its clips and its playback rules are the same as in section 9 of the delay's spec. As there, STOP lets the reverb ring out, and POWER off silences the output within 50 ms and clears the tail. Since step 3 of the roadmap (2026-12-24), off passes the sound through unchanged instead: see section 9 of `docs/sample-player/spec.md`.
 
 ### Sound
 

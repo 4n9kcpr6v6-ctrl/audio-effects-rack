@@ -127,7 +127,7 @@ Signal path: low cut, drive and voice, removal of any constant offset, tone, mix
 | TONE | Brightness after the tubes: low-pass from 1.2 kHz to 18 kHz, logarithmic |
 | MIX | Blends clean and driven sound in a straight line, since the two are alike and add directly |
 | OUT | Final level |
-| POWER | Off silences the output within 50 ms, as on the delay. To compare with the clean sound, set MIX to 0 |
+| POWER | Off silences the output within 50 ms, as on the delay. To compare with the clean sound, set MIX to 0. Since step 3 of the roadmap (2026-12-24), off passes the sound through unchanged instead: see section 9 of `docs/sample-player/spec.md`. |
 
 - Distortion runs at 4x oversampling, which limits harsh digital overtones. Oversampling can delay the sound slightly, so the clean path gets the same delay; otherwise MIX would sound hollow.
 - Knob changes follow the delay's smoothing rules and never click.

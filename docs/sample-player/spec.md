@@ -122,6 +122,8 @@ Each unit's meters measure that unit's output: the samples routed through it, af
 | `renderSample` | Generates one of the 8 sounds, only when first needed |
 | `loadProvidedSamples` | Decodes the sounds in `samples.js` |
 | `EFFECTS` | Every effect: ID, name, selector label, angle, page, and its sound code |
+| `EFFECT_PARAMS` | Every effect's settings, on every page; each page shows one of them as `PARAMS` |
+| `createEffectSlot` | One effect in the chain: passes the sound through while it is off, crossfades on switching, and disconnects the effect once it has faded out. The effect is made the first time it is switched on |
 | `createRouter` | Builds the routing described in section 9: per-sample copies of effects that distort, shared copies of the others, and connects and disconnects them as samples and routes change |
 | `createSampleGrid`, `createEffectSelector`, `createTransport` | The player's controls |
 

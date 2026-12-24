@@ -659,28 +659,74 @@ const Core = (() => {
     dialMax: 100, ticks: range(0, 100, 10), majorTick: null,
   });
 
-  const PARAMS = {
-    power: { type: 'switch', label: 'POWER', default: true },
-    drive: percent('DRIVE', 40),
-    voice: {
-      type: 'choice', label: 'VOICE', default: 'warm',
-      options: [
-        { value: 'warm', label: 'WARM', name: 'Warm' },
-        { value: 'crunch', label: 'CRUNCH', name: 'Crunch' },
-        { value: 'fuzz', label: 'FUZZ', name: 'Fuzz' },
-      ],
+  // Every effect's settings, by effect ID. Each page shows one of them as PARAMS; the others
+  // are still needed, because every effect that is on plays on every page.
+  const EFFECT_PARAMS = {
+    echo: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      input: decibels('IN'),
+      time: {
+        type: 'knob', label: 'TIME', min: 50, max: 1000, default: 350, step: 5, fineStep: 1,
+        taper: 'log', unit: 'ms', spokenUnit: 'milliseconds',
+        ticks: [50, 100, 200, 500, 1000], majorTick: null,
+      },
+      mode: {
+        type: 'choice', label: 'MODE', default: 'stereo',
+        options: [
+          { value: 'stereo', label: 'STEREO', name: 'Stereo' },
+          { value: 'pingpong', label: 'PING', name: 'Ping-Pong' },
+          { value: 'wide', label: 'WIDE', name: 'Wide' },
+        ],
+      },
+      feedback: percent('FEEDBACK', 35, 95),
+      age: percent('TAPE AGE', 30),
+      tone: percent('TONE', 50),
+      mix: percent('MIX', 35),
+      output: decibels('OUT'),
     },
-    bias: percent('BIAS', 25),
-    lowcut: {
-      type: 'knob', label: 'LOW CUT', min: 20, max: 500, default: 80, step: 5, fineStep: 1,
-      taper: 'log', unit: 'Hz', spokenUnit: 'hertz',
-      ticks: [20, 50, 100, 200, 500], majorTick: null,
+    drive: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      drive: percent('DRIVE', 40),
+      voice: {
+        type: 'choice', label: 'VOICE', default: 'warm',
+        options: [
+          { value: 'warm', label: 'WARM', name: 'Warm' },
+          { value: 'crunch', label: 'CRUNCH', name: 'Crunch' },
+          { value: 'fuzz', label: 'FUZZ', name: 'Fuzz' },
+        ],
+      },
+      bias: percent('BIAS', 25),
+      lowcut: {
+        type: 'knob', label: 'LOW CUT', min: 20, max: 500, default: 80, step: 5, fineStep: 1,
+        taper: 'log', unit: 'Hz', spokenUnit: 'hertz',
+        ticks: [20, 50, 100, 200, 500], majorTick: null,
+      },
+      tone: percent('TONE', 60),
+      mix: percent('MIX', 100),
+      output: decibels('OUT'),
     },
-    tone: percent('TONE', 60),
-    mix: percent('MIX', 100),
-    output: decibels('OUT'),
+    spring: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      dwell: percent('DWELL', 50),
+      decay: {
+        type: 'knob', label: 'DECAY', min: 0.5, max: 5, default: 2, step: 0.1, fineStep: 0.1,
+        taper: 'log', unit: 's', spokenUnit: 'seconds',
+        ticks: [0.5, 1, 2, 5], majorTick: null,
+      },
+      tank: {
+        type: 'choice', label: 'TANK', default: 'medium',
+        options: [
+          { value: 'short', label: 'SHORT', name: 'Short' },
+          { value: 'medium', label: 'MEDIUM', name: 'Medium' },
+          { value: 'long', label: 'LONG', name: 'Long' },
+        ],
+      },
+      drip: percent('DRIP', 50),
+      tone: percent('TONE', 50),
+      mix: percent('MIX', 35),
+      output: decibels('OUT'),
+    },
   };
-
 
   // ---- Scaling and formatting (knob parameters) ---------------------------
 
@@ -848,6 +894,30 @@ const Core = (() => {
     return { advance, fall };
   }
 
+  // ---- Delay settings (spec section 9) ------------------------------------
+
+  // Turns the knob positions into the numbers the sound needs. Times are in seconds.
+  function delaySettings(store) {
+    const age = store.get('age') / 100;
+    const blend = store.get('mix') / 100 * Math.PI / 2;
+    const time = store.get('time') / 1000;
+    return {
+      inputGain: gain(store.get('input')),
+      outputGain: gain(store.get('output')),
+      dryGain: Math.cos(blend),
+      echoGain: Math.sin(blend),
+      timeLeft: time,
+      timeRight: store.get('mode') === 'wide' ? time * 1.15 : time,
+      feedback: store.get('feedback') / 100,
+      crossed: store.get('mode') === 'pingpong', // both sides in on the left, then bounce
+      toneHz: 1200 * 15 ** (store.get('tone') / 100),
+      loopHz: 14000 * 0.25 ** age,
+      drive: 1 + 5 * age,
+      wow: 0.003 * age,
+      flutter: 0.0003 * age,
+    };
+  }
+
   // ---- Drive settings -----------------------------------------------------
 
   // A straight line that bends into a flat top at 1. Higher sharpness bends later and harder.
@@ -907,6 +977,156 @@ const Core = (() => {
       drivenGain: mix,
       outputGain: gain(store.get('output')),
     };
+  }
+
+  // ---- Reverb settings ----------------------------------------------------
+
+  const REVERB_LEVEL = gain(-8); // makes the reverb alone about as loud as the dry sound
+
+  // Turns the knob positions into the numbers the sound needs.
+  function reverbSettings(store) {
+    const blend = store.get('mix') / 100 * Math.PI / 2;
+    const strike = gain(-12 + 30 * store.get('dwell') / 100);
+    return {
+      strike,
+      ease: REVERB_LEVEL * strike ** -0.6, // hitting harder is louder, but not by as much as it is harder
+      toneHz: 1000 * 8 ** (store.get('tone') / 100),
+      dryGain: Math.cos(blend),
+      wetGain: Math.sin(blend),
+      outputGain: gain(store.get('output')),
+    };
+  }
+
+  // ---- Spring sound -------------------------------------------------------
+
+  // spacing: seconds between echoes at low notes. top: the highest note the spring carries.
+  const TANKS = {
+    short: { spacing: 0.033, top: 5200 },
+    medium: { spacing: 0.041, top: 4600 },
+    long: { spacing: 0.056, top: 4000 },
+  };
+  const LONGEST_DECAY = 5; // seconds; shorter ones are made by fading this one faster
+
+  // Turns a spectrum into sound, in place (an inverse fast Fourier transform).
+  function spectrumToSound(re, im) {
+    const size = re.length;
+    for (let i = 1, j = 0; i < size; i++) {
+      let bit = size >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+    for (let half = 1; half < size; half *= 2) {
+      const cos = new Float64Array(half);
+      const sin = new Float64Array(half);
+      for (let k = 0; k < half; k++) {
+        cos[k] = Math.cos(Math.PI * k / half);
+        sin[k] = Math.sin(Math.PI * k / half);
+      }
+      for (let start = 0; start < size; start += half * 2) {
+        for (let k = 0; k < half; k++) {
+          const a = start + k;
+          const b = a + half;
+          const x = re[b] * cos[k] - im[b] * sin[k];
+          const y = re[b] * sin[k] + im[b] * cos[k];
+          re[b] = re[a] - x;
+          im[b] = im[a] - y;
+          re[a] += x;
+          im[a] += y;
+        }
+      }
+    }
+  }
+
+  // Adds one spring, struck once, to a spectrum. Sound runs back and forth along it, and
+  // the closer a note is to the top, the slower it travels, so every echo sweeps upwards.
+  function addSpring(re, im, sampleRate, spacing, top, level) {
+    const size = re.length;
+    for (let k = 1; k < size / 2; k++) {
+      const hz = k * sampleRate / size;
+      const height = hz / top;
+      if (height >= 0.96) break;
+      const travel = spacing / Math.sqrt(1 - height * height);
+      const phase = 2 * Math.PI * spacing * top * Math.asin(height);
+      const kept = 10 ** (-3 * travel / LONGEST_DECAY); // what is left after one echo
+      const fadeIn = Math.min(1, hz / 120);
+      const fadeOut = Math.min(1, (0.96 - height) / 0.25);
+      const x = kept * Math.cos(phase);
+      const y = -kept * Math.sin(phase);
+      // All echoes at once: z + z^2 + z^3 ... = z / (1 - z)
+      const below = (1 - x) * (1 - x) + y * y;
+      re[k] += level * fadeIn * fadeOut * (x * (1 - x) - y * y) / below;
+      im[k] += level * fadeIn * fadeOut * y / below;
+    }
+  }
+
+  // The two ingredients of one side: `boing`, the separate sweeping echoes, and `wash`,
+  // the same notes blurred together.
+  function springIngredients(sampleRate, { spacing, top }, seed) {
+    let size = 1;
+    while (size < LONGEST_DECAY * 1.05 * sampleRate) size *= 2;
+
+    const boing = new Float64Array(size);
+    const unused = new Float64Array(size);
+    addSpring(boing, unused, sampleRate, spacing, top, 1);
+    addSpring(boing, unused, sampleRate, spacing * 1.21, top * 0.94, 0.45); // a second, finer spring
+    spectrumToSound(boing, unused);
+
+    const wash = new Float64Array(size);
+    const noise = createNoise(seed);
+    const smoothing = 1 - Math.exp(-2 * Math.PI * top * 0.45 / sampleRate);
+    let a = 0;
+    let b = 0;
+    for (let i = Math.round(spacing * sampleRate); i < size; i++) {
+      const t = i / sampleRate - spacing;
+      a += (noise() - a) * smoothing;
+      b += (a - b) * smoothing;
+      wash[i] = b * (1 - Math.exp(-t / 0.03)) * 10 ** (-3 * t / LONGEST_DECAY);
+    }
+    return { boing, wash };
+  }
+
+  // Slow to make, so each tank is prepared once and then reshaped by renderSpring.
+  function prepareTank(sampleRate, tank) {
+    const { spacing, top } = TANKS[tank];
+    return {
+      sampleRate,
+      left: springIngredients(sampleRate, { spacing, top }, 11),
+      right: springIngredients(sampleRate, { spacing: spacing * 1.08, top }, 12),
+    };
+  }
+
+  // The sound of the springs struck once: { left, right }. Every result carries the same
+  // energy, so the reverb stays about as loud at any setting.
+  function renderSpring({ sampleRate, left, right }, decay, drip) {
+    const length = Math.round(Math.min(decay * 1.05, LONGEST_DECAY * 1.05) * sampleRate);
+    const faster = 10 ** (-3 * (1 / decay - 1 / LONGEST_DECAY) / sampleRate); // per sample
+    const angle = (0.08 + 0.87 * drip) * Math.PI / 2;
+    const fade = Math.round(0.05 * decay * sampleRate);
+
+    return Object.fromEntries(Object.entries({ left, right }).map(([side, { boing, wash }]) => {
+      let boingEnergy = 0;
+      let washEnergy = 0;
+      let level = 1;
+      for (let i = 0; i < length; i++) {
+        boingEnergy += (boing[i] * level) ** 2;
+        washEnergy += (wash[i] * level) ** 2;
+        level *= faster;
+      }
+      const boingGain = Math.sin(angle) / Math.sqrt(boingEnergy);
+      const washGain = Math.cos(angle) / Math.sqrt(washEnergy);
+      const sound = new Float32Array(length);
+      level = 1;
+      for (let i = 0; i < length; i++) {
+        const end = Math.min(1, (length - i) / fade);
+        sound[i] = (boing[i] * boingGain + wash[i] * washGain) * level * end;
+        level *= faster;
+      }
+      return [side, sound];
+    }));
   }
 
   // ---- Limiter ------------------------------------------------------------
@@ -1299,8 +1519,11 @@ const Core = (() => {
   // ---- Exports ------------------------------------------------------------
 
   return {
-    PARAMS, PLAYER_PARAMS, snapshot, restore, CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness, fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
-    createStore, createLevelMeter, needleAngle, VOICES, shapeSample, driveSettings, limitSample,
+    PARAMS: EFFECT_PARAMS.drive, EFFECT_PARAMS, PLAYER_PARAMS, snapshot, restore,
+    CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness,
+    fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
+    createStore, createLevelMeter, needleAngle, limitSample,
+    delaySettings, VOICES, shapeSample, driveSettings, reverbSettings, TANKS, prepareTank, renderSpring,
   };
 })();
 </script>
@@ -1443,6 +1666,198 @@ const Sound = (() => {
     param.setTargetAtTime(value, context.currentTime + LEAD, timeConstant);
   }
 
+  // ---- Effects together ---------------------------------------------------
+
+  const SWITCH_REST = 0.1; // seconds after the fade before an effect that is off is disconnected
+
+  // One effect in the chain. Off passes the sound through unchanged, and once faded out the
+  // effect is disconnected, so it uses nothing. It is made the first time it is switched on.
+  // `tap` is the effect's own output, for its meters.
+  function createEffectSlot(context, store, create) {
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const output = new GainNode(context);
+    const through = new GainNode(context, { gain: store.get('power') ? 0 : 1 });
+    const wet = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    const tap = new GainNode(context);
+    input.connect(through).connect(output);
+    wet.connect(output);
+    let effect = null;
+    let connected = false;
+    let restTimer = null;
+
+    function wake() {
+      clearTimeout(restTimer);
+      effect ??= create(context, store);
+      if (connected) return;
+      input.connect(effect.input);
+      effect.output.connect(wet);
+      effect.output.connect(tap);
+      connected = true;
+    }
+
+    function rest() {
+      if (!connected) return;
+      input.disconnect(effect.input);
+      effect.output.disconnect();
+      connected = false;
+    }
+
+    if (store.get('power')) wake();
+    store.subscribe((id) => {
+      if (id !== 'power') return;
+      const on = store.get('power');
+      if (on) wake();
+      else restTimer = setTimeout(rest, (LEAD + SWITCH_REST) * 1000);
+      glide(context, through.gain, on ? 0 : 1, POWER_FADE);
+      glide(context, wet.gain, on ? 1 : 0, POWER_FADE);
+    });
+
+    return { input, output, tap };
+  }
+
+  // ---- The delay ----------------------------------------------------------
+
+  const TAPE_GLIDE = 0.035;  // delay time: the pitch bends as it moves
+
+  // One side of the tape: record with saturation, wait, then play back with worn highs.
+  function createTapeLine(context, settings, time, wowHz, flutterHz) {
+    const record = new GainNode(context, { channelCount: 1, channelCountMode: 'explicit' });
+    const drive = new GainNode(context, { gain: settings.drive });
+    const tape = createShaper(context, Math.tanh, 8);
+    const undrive = new GainNode(context, { gain: 1 / settings.drive });
+    const delay = new DelayNode(context, { delayTime: time, maxDelayTime: 1.3 });
+    const rumble = new BiquadFilterNode(context, { type: 'highpass', frequency: 80, Q: FLAT });
+    const wear = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.loopHz, Q: FLAT });
+    record.connect(drive).connect(tape.input);
+    tape.output.connect(undrive).connect(delay).connect(rumble).connect(wear);
+
+    const wobble = [[wowHz, settings.wow], [flutterHz, settings.flutter]].map(([hz, depth]) => {
+      const wave = new OscillatorNode(context, { frequency: hz });
+      const amount = new GainNode(context, { gain: depth });
+      wave.connect(amount).connect(delay.delayTime);
+      wave.start();
+      return { wave, amount };
+    });
+
+    return {
+      record,
+      playback: wear,
+      update(next, nextTime) {
+        glide(context, drive.gain, next.drive);
+        glide(context, undrive.gain, 1 / next.drive);
+        glide(context, wear.frequency, next.loopHz, FILTER_GLIDE);
+        glide(context, delay.delayTime, nextTime, TAPE_GLIDE);
+        glide(context, wobble[0].amount.gain, next.wow);
+        glide(context, wobble[1].amount.gain, next.flutter);
+      },
+      stop() { for (const { wave } of wobble) wave.stop(); },
+    };
+  }
+
+  // Both tape lines and the routing between them.
+  function createEchoes(context, settings) {
+    // Recording fades in: an abrupt start would come back as a click in the echo.
+    const input = new GainNode(context, {
+      gain: 0, channelCount: 2, channelCountMode: 'explicit',
+    });
+    glide(context, input.gain, 1);
+    const output = new ChannelMergerNode(context, { numberOfInputs: 2 });
+    const sides = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    input.connect(sides);
+
+    // The two sides wobble at different rates, so they drift apart.
+    const left = createTapeLine(context, settings, settings.timeLeft, 0.6, 6.3);
+    const right = createTapeLine(context, settings, settings.timeRight, 0.67, 7.1);
+    left.playback.connect(output, 0, 0);
+    right.playback.connect(output, 0, 1);
+
+    const levels = ({ crossed, feedback }) => ({
+      leftIn: crossed ? 0.5 : 1,
+      rightInToLeft: crossed ? 0.5 : 0,
+      rightIn: crossed ? 0 : 1,
+      straight: crossed ? 0 : feedback,
+      across: crossed ? feedback : 0,
+    });
+    const start = levels(settings);
+    const path = (name, from, channel, to) => {
+      const node = new GainNode(context, { gain: start[name] });
+      from.connect(node, channel);
+      node.connect(to.record);
+      return [name, node];
+    };
+    const paths = [
+      path('leftIn', sides, 0, left),
+      path('rightInToLeft', sides, 1, left),
+      path('rightIn', sides, 1, right),
+      path('straight', left.playback, 0, left),
+      path('straight', right.playback, 0, right),
+      path('across', left.playback, 0, right),
+      path('across', right.playback, 0, left),
+    ];
+
+    return {
+      input,
+      output,
+      update(next) {
+        left.update(next, next.timeLeft);
+        right.update(next, next.timeRight);
+        const target = levels(next);
+        for (const [name, node] of paths) glide(context, node.gain, target[name]);
+      },
+      remove() {
+        left.stop();
+        right.stop();
+        for (const [, node] of paths) node.disconnect();
+        output.disconnect();
+      },
+    };
+  }
+
+  // The pattern for every effect: one input, one output, and a store to follow.
+  function createDelayAudio(context, store) {
+    const settings = Core.delaySettings(store);
+    const input = new GainNode(context, {
+      gain: settings.inputGain, channelCount: 2, channelCountMode: 'explicit',
+    });
+    const dry = new GainNode(context, { gain: settings.dryGain });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const wet = new GainNode(context, { gain: settings.echoGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    input.connect(dry).connect(level);
+    tone.connect(wet).connect(level).connect(output);
+
+    let echoes = null;
+    function loadTape() {
+      if (echoes) {
+        input.disconnect(echoes.input);
+        echoes.remove();
+      }
+      echoes = createEchoes(context, Core.delaySettings(store));
+      input.connect(echoes.input);
+      echoes.output.connect(tone);
+    }
+    loadTape();
+
+    store.subscribe((id) => {
+      if (id === 'power') {
+        const on = store.get('power');
+        if (on) loadTape(); // blank tape, so old echoes do not return
+        glide(context, output.gain, on ? 1 : 0, POWER_FADE);
+        return;
+      }
+      const next = Core.delaySettings(store);
+      glide(context, input.gain, next.inputGain);
+      glide(context, dry.gain, next.dryGain);
+      glide(context, wet.gain, next.echoGain);
+      glide(context, tone.frequency, next.toneHz, FILTER_GLIDE);
+      glide(context, level.gain, next.outputGain);
+      echoes.update(next);
+    });
+
+    return { input, output };
+  }
+
   // ---- The drive ----------------------------------------------------------
 
   const DRIVE_FAST = 0.004; // seconds, as for SMOOTH
@@ -1524,9 +1939,146 @@ const Sound = (() => {
     return { input, output };
   }
 
+  // ---- The reverb ---------------------------------------------------------
+
+  const RENEW_EVERY = 400;   // ms between new spring sounds while a knob moves; loading a
+                             // long one takes Chrome 10 ms, so more often drops frames
+  const MOST_SPRINGS = 6;    // older spring sounds still ringing, including the current one
+  const SPRING_FADE = 0.05;  // seconds
+
+  // The springs. A change of DECAY, TANK or DRIP needs a new spring sound: new notes go to
+  // the new one, while the old one rings out by itself.
+  function createSpringTank(context, store) {
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const output = new GainNode(context);
+    const tanks = {}; // prepared when first used
+    let ringing = []; // oldest first
+    let timer = null;
+    let renewedAt = -Infinity;
+
+    function renew() {
+      timer = null;
+      renewedAt = performance.now();
+      const name = store.get('tank');
+      const decay = store.get('decay');
+      tanks[name] ??= Core.prepareTank(context.sampleRate, name);
+      const sound = Core.renderSpring(tanks[name], decay, store.get('drip') / 100);
+      const buffer = context.createBuffer(2, sound.left.length, context.sampleRate);
+      buffer.copyToChannel(sound.left, 0);
+      buffer.copyToChannel(sound.right, 1);
+
+      const first = ringing.length === 0;
+      const feed = new GainNode(context, { gain: first ? 1 : 0 });
+      const springs = new ConvolverNode(context, { buffer, disableNormalization: true });
+      const level = new GainNode(context);
+      input.connect(feed).connect(springs).connect(level).connect(output);
+
+      const time = context.currentTime + LEAD;
+      const previous = ringing.at(-1);
+      if (previous) {
+        feed.gain.setValueAtTime(0, time);
+        feed.gain.linearRampToValueAtTime(1, time + SPRING_FADE);
+        previous.feed.gain.setValueAtTime(1, time);
+        previous.feed.gain.linearRampToValueAtTime(0, time + SPRING_FADE);
+        previous.timer = setTimeout(() => remove(previous), (previous.decay * 1.1 + 0.2) * 1000);
+      }
+      ringing.push({ feed, springs, level, decay });
+      if (ringing.length > MOST_SPRINGS) retire(ringing[0]);
+    }
+
+    function remove(spring) {
+      clearTimeout(spring.timer);
+      input.disconnect(spring.feed);
+      spring.level.disconnect();
+      ringing = ringing.filter((other) => other !== spring);
+    }
+
+    // Too many at once: fade the oldest away early.
+    function retire(spring) {
+      clearTimeout(spring.timer);
+      glide(context, spring.level.gain, 0, SPRING_FADE / 3);
+      ringing = ringing.filter((other) => other !== spring);
+      setTimeout(() => {
+        input.disconnect(spring.feed);
+        spring.level.disconnect();
+      }, 400);
+    }
+
+    renew();
+    return {
+      input,
+      output,
+      change() {
+        timer ??= setTimeout(renew, Math.max(0, renewedAt + RENEW_EVERY - performance.now()));
+      },
+      // Forget everything still ringing.
+      clear() {
+        clearTimeout(timer);
+        for (const spring of [...ringing]) remove(spring);
+        renew();
+      },
+    };
+  }
+
+  // The pattern for every effect: one input, one output, and a store to follow.
+  function createReverbAudio(context, store) {
+    const settings = Core.reverbSettings(store);
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const dry = new GainNode(context, { gain: settings.dryGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    input.connect(dry).connect(level).connect(output);
+
+    // Each side strikes its own spring, with a quarter of the other side mixed in.
+    const sides = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    const strikers = new ChannelMergerNode(context, { numberOfInputs: 2 });
+    input.connect(sides);
+    for (const [from, to, amount] of [[0, 0, 0.75], [1, 0, 0.25], [1, 1, 0.75], [0, 1, 0.25]]) {
+      const path = new GainNode(context, { gain: amount });
+      sides.connect(path, from);
+      path.connect(strikers, 0, to);
+    }
+
+    const strike = new GainNode(context, { gain: settings.strike });
+    const drive = createShaper(context, Math.tanh, 8, '2x');
+    const ease = new GainNode(context, { gain: settings.ease });
+    const tank = createSpringTank(context, store);
+    const rumble = new BiquadFilterNode(context, { type: 'highpass', frequency: 100, Q: FLAT });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const wet = new GainNode(context, { gain: settings.wetGain });
+    strikers.connect(strike).connect(drive.input);
+    drive.output.connect(ease).connect(tank.input);
+    tank.output.connect(rumble).connect(tone).connect(wet).connect(level);
+
+    store.subscribe((id) => {
+      if (id === 'power') {
+        const on = store.get('power');
+        if (on) tank.clear(); // so an old tail does not return
+        glide(context, output.gain, on ? 1 : 0, POWER_FADE);
+        return;
+      }
+      if (id === 'decay' || id === 'tank' || id === 'drip') {
+        tank.change();
+        return;
+      }
+      const next = Core.reverbSettings(store);
+      glide(context, strike.gain, next.strike);
+      glide(context, ease.gain, next.ease);
+      glide(context, tone.frequency, next.toneHz, FILTER_GLIDE);
+      glide(context, dry.gain, next.dryGain);
+      glide(context, wet.gain, next.wetGain);
+      glide(context, level.gain, next.outputGain);
+    });
+
+    return { input, output };
+  }
+
   // ---- Exports ------------------------------------------------------------
 
-  return { createPlayerAudio, createMeterTap, createLimiter, createDriveAudio };
+  return {
+    createPlayerAudio, createMeterTap, createLimiter, createEffectSlot,
+    createDelayAudio, createDriveAudio, createReverbAudio,
+  };
 })();
 </script>
 
@@ -1549,8 +2101,9 @@ const Sound = (() => {
   // Without storage (blocked, or full) the page works as before, just without remembering.
   function createSettingsMemory(store, effectId) {
     const key = `rack:settings:${effectId}`;
+    const params = Core.EFFECT_PARAMS[effectId];
     try {
-      Core.restore(Core.PARAMS, store, localStorage.getItem(key));
+      Core.restore(params, store, localStorage.getItem(key));
     } catch {
       return;
     }
@@ -1559,7 +2112,7 @@ const Sound = (() => {
       clearTimeout(timer);
       timer = null;
       try {
-        localStorage.setItem(key, JSON.stringify(Core.snapshot(Core.PARAMS, store)));
+        localStorage.setItem(key, JSON.stringify(Core.snapshot(params, store)));
       } catch {
         // Nothing to do: the settings simply aren't remembered.
       }
@@ -1571,43 +2124,8 @@ const Sound = (() => {
     addEventListener('pagehide', () => { if (timer !== null) save(); });
     // Another tab may change these settings, for example with a selector lamp.
     addEventListener('storage', (event) => {
-      if (event.key === key) Core.restore(Core.PARAMS, store, event.newValue);
-    });
-  }
-
-  // Another effect's on/off setting, read from and written to its kept settings, so its
-  // selector lamp works on any page. Returns a store that holds only `power`.
-  function createKeptPower(effectId) {
-    const key = `rack:settings:${effectId}`;
-    const params = { power: Core.PARAMS.power };
-    const store = Core.createStore(params);
-    const read = () => {
-      try {
-        return localStorage.getItem(key);
-      } catch {
-        return null;
-      }
-    };
-    Core.restore(params, store, read());
-    store.subscribe(() => {
-      let saved = null;
-      try {
-        saved = JSON.parse(read());
-      } catch {
-        // Damaged: start again with just this setting.
-      }
-      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
-      saved.power = store.get('power');
-      try {
-        localStorage.setItem(key, JSON.stringify(saved));
-      } catch {
-        // Nothing to do: the setting simply isn't remembered.
-      }
-    });
-    addEventListener('storage', (event) => {
       if (event.key === key) Core.restore(params, store, event.newValue);
     });
-    return store;
   }
 
   // ---- Panel scaling ------------------------------------------------------
@@ -2168,14 +2686,15 @@ const Sound = (() => {
   // ---- Effect selector ----------------------------------------------------
 
   // Every effect, in signal order, which is also clockwise round the selector from bottom
-  // left. Each built effect is its own page; the others show a dot, and the knob skips them.
+  // left. Each built effect is its own page, with its sound code; the others show a dot,
+  // and the knob skips them. Every built effect that is on plays, on every page.
   const EFFECTS = [
     { id: 'eq', label: 'EQ', name: 'Graphic equalizer', page: null, angle: -150 },
-    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90 },
+    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90, sound: Sound.createDriveAudio },
     { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30 },
     { id: 'delay', label: 'DELAY', name: 'Digital delay', page: null, angle: 30 },
-    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90 },
-    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150 },
+    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90, sound: Sound.createDelayAudio },
+    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150, sound: Sound.createReverbAudio },
   ];
   const BUILT = EFFECTS.filter((effect) => effect.page);
   const SELECTOR_CENTER = { x: 107, y: 95 }; // in the selector's zone
@@ -2192,9 +2711,9 @@ const Sound = (() => {
   // Degrees between two directions, the short way round.
   const turnBetween = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 
-  // `store` is this page's effect; the others' on/off settings come from their kept settings.
-  // `leave` runs before the page changes.
-  function createEffectSelector(panel, currentId, store, leave) {
+  // `stores` holds every built effect's store, for its `power`. `leave` runs before the page
+  // changes.
+  function createEffectSelector(panel, currentId, stores, leave) {
     const current = BUILT.findIndex((effect) => effect.id === currentId);
     const selector = document.createElement('nav');
     selector.className = 'selector';
@@ -2268,9 +2787,9 @@ const Sound = (() => {
       lamp.setAttribute('role', 'switch');
       lamp.setAttribute('aria-label', `${name} on`);
       lamp.append(element('lamp'));
-      const power = id === currentId ? store : createKeptPower(id);
-      keepDrawn(power, 'power', () => lamp.setAttribute('aria-checked', power.get('power')));
-      lamp.addEventListener('click', () => power.set('power', !power.get('power')));
+      const store = stores[id];
+      keepDrawn(store, 'power', () => lamp.setAttribute('aria-checked', store.get('power')));
+      lamp.addEventListener('click', () => store.set('power', !store.get('power')));
       return lamp;
     });
 
@@ -2325,8 +2844,14 @@ const Sound = (() => {
 
   // ---- Startup ------------------------------------------------------------
 
-  const store = Core.createStore(Core.PARAMS);
-  createSettingsMemory(store, document.querySelector('[data-effect]').dataset.effect);
+  // A store for every built effect, kept in this browser. This page shows one of them.
+  const effectId = document.querySelector('[data-effect]').dataset.effect;
+  const stores = Object.fromEntries(BUILT.map(({ id }) => {
+    const effectStore = Core.createStore(Core.EFFECT_PARAMS[id]);
+    createSettingsMemory(effectStore, id);
+    return [id, effectStore];
+  }));
+  const store = stores[effectId];
 
   createModeSwitch(document.querySelector('[data-mode]'), store, 'voice');
   for (const zone of document.querySelectorAll('[data-knob]')) {
@@ -2345,17 +2870,22 @@ const Sound = (() => {
   const playerStore = Core.createStore(Core.PLAYER_PARAMS);
   const playerPanel = document.querySelector('.player');
   createPlayerPanel(playerPanel, playerStore);
-  createEffectSelector(playerPanel, panel.dataset.effect, store,
-  () => playerStore.set('playing', false));
+  createEffectSelector(playerPanel, effectId, stores, () => playerStore.set('playing', false));
 
+  // Every built effect, in signal order. Those that are off pass the sound straight through.
+  // The meters measure this page's effect alone.
   let meterTap = null; // exists once sound has started
   Sound.createPlayerAudio(playerStore, (context, output) => {
-    const drive = Sound.createDriveAudio(context, store);
     const limiter = Sound.createLimiter(context);
     meterTap = Sound.createMeterTap(context);
-    output.connect(drive.input);
-    drive.output.connect(meterTap.input);
-    drive.output.connect(limiter.input);
+    let end = output;
+    for (const { id, sound } of BUILT) {
+      const slot = Sound.createEffectSlot(context, stores[id], sound);
+      end.connect(slot.input);
+      end = slot.output;
+      if (id === effectId) slot.tap.connect(meterTap.input);
+    }
+    end.connect(limiter.input);
     limiter.output.connect(context.destination);
   });
 

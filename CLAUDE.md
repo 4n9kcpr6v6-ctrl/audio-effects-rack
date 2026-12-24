@@ -39,12 +39,12 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 - Each page keeps its effect's settings in `localStorage` (`rack:settings:<effect>`), through `createSettingsMemory`. Presets (Neo4j through `/api/graphql`) are specified in `docs/presets/` and not built yet.
 
 ## Architecture
-- `<script id="core">` defines `Core`: `PARAMS`, scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, `renderClips`, `snapshot`, `restore`, and the effect's own settings. It never touches the page; the tests extract it by `id` and run it in Node.
-- `<script id="audio">` defines `Sound`: `createPlayerAudio`, `createMeterTap`, `createLimiter`, and the effect. It uses stores and Web Audio, never the page. Each effect has one input and one output.
-- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, `createEffectSelector`, `createSettingsMemory`, `createKeptPower` (another effect's on/off setting, for the selector lamps). To add an effect, add it to `EFFECTS` in every page.
+- `<script id="core">` defines `Core`: `EFFECT_PARAMS` (every effect's settings) and `PARAMS` (this page's effect, the only part that differs between pages), scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, the samples (`PLAYER_SAMPLES`, `renderSample`), `snapshot`, `restore`, and every effect's settings functions. It never touches the page; the tests extract it by `id` and run it in Node.
+- `<script id="audio">` defines `Sound`: `createPlayerAudio`, `createMeterTap`, `createLimiter`, `createEffectSlot`, and every effect's sound code. It uses stores and Web Audio, never the page. Each effect has one input and one output, and sits in a slot that passes the sound through and disconnects the effect while it is off.
+- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, `createEffectSelector`, `createSettingsMemory`. To add an effect, add its settings to `EFFECT_PARAMS`, its sound code to the audio script and its entry (with `page` and `sound`) to `EFFECTS`, in every page.
 - Schedule every audio change slightly ahead (`LEAD`, `CLIP_LEAD`); Firefox clicks otherwise. Check clicks with live sound, not only offline renders.
-- The sample player is shared by all effects and must not know about any of them. It has its own `PLAYER_PARAMS` and store. Each page shows one effect.
-- `PARAMS` is the only source of the effect's labels, ranges, defaults, steps, tapers, units and ticks.
+- The sample player is shared by all effects and must not know about any of them. It has its own `PLAYER_PARAMS` and store. Each page shows one effect, but has a store for every built effect, and every effect that is on plays, in signal order.
+- `EFFECT_PARAMS` is the only source of each effect's labels, ranges, defaults, steps, tapers, units and ticks.
 - Flow is one-way: input → store → redraw and sound. Controls never call each other.
 - Drag position, text being typed and focus stay in the component, not the store.
 - Meters take only a needle amplitude and a peak state, and know nothing about where they come from.
