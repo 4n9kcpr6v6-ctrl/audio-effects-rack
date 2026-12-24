@@ -765,9 +765,41 @@ const Core = (() => {
     taper: 'linear', unit: 'dB', spokenUnit: 'decibels', band: spoken,
   });
 
+  // The digital delay's TIME: note lengths in beats at the samples' 96 BPM (digital delay
+  // spec section 2). TIME stores the position, 0-5, so it clicks between them like a switch.
+  const NOTE_LENGTHS = [
+    { beats: 1 / 8, label: '1/32', spoken: 'thirty-second note', typed: ['1/32'] },
+    { beats: 1 / 4, label: '1/16', spoken: 'sixteenth note', typed: ['1/16'] },
+    { beats: 1 / 2, label: '1/8', spoken: 'eighth note', typed: ['1/8'] },
+    { beats: 1, label: '1/4', spoken: 'quarter note', typed: ['1/4'] },
+    { beats: 2, label: '1/2', spoken: 'half note', typed: ['1/2'] },
+    { beats: 4, label: '1 bar', spoken: 'bar', typed: ['1', '1 bar', 'bar', '1/1'] },
+  ];
+
   // Every effect's settings, by effect ID. Each page shows one of them as PARAMS; the others
   // are still needed, because every effect that is on plays on every page.
   const EFFECT_PARAMS = {
+    delay: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      time: {
+        type: 'knob', label: 'TIME', min: 0, max: NOTE_LENGTHS.length - 1, default: 2,
+        step: 1, fineStep: 1, taper: 'linear', notes: 'feel',
+        ticks: range(0, NOTE_LENGTHS.length - 1, 1), majorTick: null,
+      },
+      feel: {
+        type: 'choice', label: 'FEEL', default: 'dotted',
+        options: [
+          { value: 'straight', label: 'STRAIGHT', name: 'Straight' },
+          { value: 'dotted', label: 'DOTTED', name: 'Dotted' },
+          { value: 'triplet', label: 'TRIPLET', name: 'Triplet' },
+        ],
+      },
+      feedback: percent('FEEDBACK', 35, 95),
+      tone: percent('TONE', 100),
+      stereo: percent('STEREO', 50),
+      mix: percent('MIX', 30),
+      output: decibels('OUT'),
+    },
     echo: {
       power: { type: 'switch', label: 'POWER', default: true },
       input: decibels('IN'),
@@ -896,6 +928,35 @@ const Core = (() => {
     if (!match) return null;
     if (match[2] && match[2].toLowerCase() !== param.unit.toLowerCase()) return null;
     return quantize(param, Number(match[1]), true);
+  }
+
+  // ---- Note lengths (digital delay spec section 2) -------------------------
+
+  const BEAT_SECONDS = 60 / 96; // the samples' tempo
+  const FEELS = {
+    straight: { factor: 1, mark: '', spoken: '' },
+    dotted: { factor: 1.5, mark: '.', spoken: 'dotted ' },
+    triplet: { factor: 2 / 3, mark: ' 3', spoken: 'triplet ' },
+  };
+
+  const noteAt = (position) => NOTE_LENGTHS[clamp(Math.round(position), 0, NOTE_LENGTHS.length - 1)];
+  const feelOf = (feel) => FEELS[feel] ?? FEELS.straight;
+
+  const delaySeconds = (position, feel) => noteAt(position).beats * feelOf(feel).factor * BEAT_SECONDS;
+
+  // "1/8.  469 ms": the note, a dot or a 3 for the feel, then the time. The gap is an en space,
+  // which the page does not collapse.
+  const formatNote = (position, feel) =>
+    `${noteAt(position).label}${feelOf(feel).mark}\u2002${Math.round(delaySeconds(position, feel) * 1000)} ms`;
+
+  const speakNote = (position, feel) =>
+    `${feelOf(feel).spoken}${noteAt(position).spoken}, ${Math.round(delaySeconds(position, feel) * 1000)} milliseconds`;
+
+  // A typed note, such as "1/8" or "bar", to its position; null for anything else.
+  function parseNote(text) {
+    const typed = text.trim().toLowerCase().replace(/\s+/g, ' ');
+    const position = NOTE_LENGTHS.findIndex((note) => note.typed.includes(typed));
+    return position === -1 ? null : position;
   }
 
   // ---- EQ bands (graphic EQ spec section 2) --------------------------------
@@ -1045,6 +1106,13 @@ const Core = (() => {
     }
 
     return { advance, fall };
+  }
+
+  // ---- Digital delay settings (digital delay spec section 9) ---------------
+
+  // Phase 1: OUT only. The repeats' settings come in phase 2.
+  function digitalDelaySettings(store) {
+    return { outputGain: gain(store.get('output')) };
   }
 
   // ---- Delay settings (spec section 9) ------------------------------------
@@ -1723,10 +1791,11 @@ const Core = (() => {
     PARAMS: EFFECT_PARAMS.spring, EFFECT_PARAMS, PLAYER_PARAMS, snapshot, restore,
     CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness,
     routeId, routeParams, planRoutes,
+    NOTE_LENGTHS, FEELS, delaySeconds, formatNote, speakNote, parseNote,
     EQ_BANDS, bandScale, quantizeBand, stepBand, formatBand, speakBand, parseBand, eqSettings,
     fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
     createStore, createLevelMeter, needleAngle, limitSample,
-    delaySettings, VOICES, shapeSample, driveSettings, reverbSettings, TANKS, prepareTank, renderSpring,
+    digitalDelaySettings, delaySettings, VOICES, shapeSample, driveSettings, reverbSettings, TANKS, prepareTank, renderSpring,
   };
 })();
 </script>
@@ -2412,11 +2481,29 @@ const Sound = (() => {
     return { input, output, close: stopFollowing };
   }
 
+  // ---- The digital delay --------------------------------------------------
+
+  // Phase 1 of the digital delay's plan: the sound passes through clean, at OUT. The repeats
+  // come in phase 2.
+  function createDigitalDelayAudio(context, store) {
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const level = new GainNode(context, { gain: Core.digitalDelaySettings(store).outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    input.connect(level).connect(output);
+
+    const stopFollowing = store.subscribe((id) => {
+      if (id === 'power') glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
+      if (id === 'output') glide(context, level.gain, Core.digitalDelaySettings(store).outputGain);
+    });
+
+    return { input, output, close: stopFollowing };
+  }
+
   // ---- Exports ------------------------------------------------------------
 
   return {
     createPlayerAudio, createMeterTap, createLimiter, createRouter,
-    createEqAudio, createDelayAudio, createDriveAudio, createReverbAudio,
+    createEqAudio, createDigitalDelayAudio, createDelayAudio, createDriveAudio, createReverbAudio,
   };
 })();
 </script>
@@ -2559,6 +2646,15 @@ const Sound = (() => {
   // The longest readout this knob can show, such as "1000 ms" or "+12.0 dB".
   function widestReadout(param) {
     let widest = '';
+    if (param.notes) { // every note with every feel, such as "1 bar.  3750 ms"
+      for (const feel of Core.PARAMS[param.notes].options) {
+        for (let i = param.min; i <= param.max; i++) {
+          const text = Core.formatNote(i, feel.value);
+          if (text.length >= widest.length) widest = text;
+        }
+      }
+      return widest;
+    }
     const count = Math.round((param.max - param.min) / param.fineStep);
     for (let i = 0; i <= count; i++) {
       const text = Core.format(param, Core.stepBy(param, param.min, i, true));
@@ -2570,6 +2666,12 @@ const Sound = (() => {
   function createKnob(zone, store, id) {
     const param = Core.PARAMS[id];
     const diameter = Number(zone.style.getPropertyValue('--d'));
+    // A knob of note lengths (the digital delay's TIME) clicks between positions, and its
+    // readout also shows the setting it names, such as FEEL.
+    const feelId = param.notes;
+    const show = feelId
+      ? (value, feel = store.get(feelId)) => Core.formatNote(value, feel)
+      : (value) => Core.format(param, value);
 
     const knob = element('knob');
     knob.style.width = knob.style.height = `${diameter}px`;
@@ -2583,7 +2685,8 @@ const Sound = (() => {
 
     const readout = element('readout');
     const readoutValue = element('readout-value');
-    const defaultText = Core.format(param, param.default);
+    const defaultText = feelId
+      ? show(param.default, Core.PARAMS[feelId].default) : show(param.default);
     readoutValue.dataset.default = defaultText;
     readoutValue.style.setProperty('--extra', widestReadout(param).length - defaultText.length);
     const readoutText = document.createElement('span');
@@ -2596,7 +2699,9 @@ const Sound = (() => {
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.hidden = true;
-    input.setAttribute('aria-label', `${param.label} value in ${param.spokenUnit}`);
+    input.setAttribute('aria-label', feelId
+      ? `${param.label} as a note, such as 1/8 or bar`
+      : `${param.label} value in ${param.spokenUnit}`);
 
     zone.append(element('label', param.label), knob, readout, input);
 
@@ -2604,11 +2709,13 @@ const Sound = (() => {
       const value = store.get(id);
       const turn = `rotate(${knobAngle(Core.dialPosition(param, value))})`;
       for (const part of turning) part.setAttribute('transform', turn);
-      readoutText.textContent = Core.format(param, value);
+      readoutText.textContent = show(value);
       knob.setAttribute('aria-valuenow', value);
-      knob.setAttribute('aria-valuetext', Core.speak(param, value));
+      knob.setAttribute('aria-valuetext', feelId
+        ? Core.speakNote(value, store.get(feelId)) : Core.speak(param, value));
     }
     keepDrawn(store, id, draw);
+    if (feelId) store.subscribe((changed) => { if (changed === feelId) pending.add(draw); });
 
     // Drag. The position is unrounded and grows by each movement, so pressing
     // Shift partway through changes the speed without moving the value.
@@ -2697,7 +2804,7 @@ const Sound = (() => {
 
     function startTyping() {
       typing = true;
-      input.value = Core.format(param, store.get(id));
+      input.value = feelId ? Core.NOTE_LENGTHS[store.get(id)].label : Core.format(param, store.get(id));
       input.hidden = false;
       readout.hidden = true;
       input.focus();
@@ -2707,7 +2814,7 @@ const Sound = (() => {
     function stopTyping(apply) {
       if (!typing) return; // hiding the field also fires blur
       typing = false;
-      const value = apply ? Core.parse(param, input.value) : null;
+      const value = !apply ? null : feelId ? Core.parseNote(input.value) : Core.parse(param, input.value);
       if (value !== null) change(value);
       input.hidden = true;
       readout.hidden = false;
@@ -3303,7 +3410,7 @@ const Sound = (() => {
     { id: 'eq', label: 'EQ', name: 'EQ', page: 'graphic-eq.html', angle: -150, sound: Sound.createEqAudio, linear: true },
     { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90, sound: Sound.createDriveAudio, linear: false },
     { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30, linear: false },
-    { id: 'delay', label: 'DELAY', name: 'Digital delay', page: null, angle: 30, linear: true },
+    { id: 'delay', label: 'DELAY', name: 'Delay', page: 'digital-delay.html', angle: 30, sound: Sound.createDigitalDelayAudio, linear: true },
     { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90, sound: Sound.createDelayAudio, linear: true },
     { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150, sound: Sound.createReverbAudio, linear: true },
   ];

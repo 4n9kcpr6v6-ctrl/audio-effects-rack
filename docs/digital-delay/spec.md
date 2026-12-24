@@ -1,6 +1,6 @@
 # Stereo Digital Delay: Specification
 
-Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); phase 1 in progress. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
+Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); phase 1 built, in review. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
 
 ## 1. Overview
 
@@ -69,8 +69,8 @@ Section 5 of the delay's spec applies to every knob, the lever and POWER. TIME d
 
 | Input | Result on TIME |
 |---|---|
-| Drag up or down | Moves one position for every 40 px (200 px covers all six); the knob snaps to each position |
-| Shift + drag | Moves one position for every 200 px |
+| Drag up or down | Moves one position for every 40 px (200 px covers all six); the knob snaps to the nearest position, so from rest the first change comes after 20 px |
+| Shift + drag | Moves one position for every 200 px (the first after 100 px) |
 | Wheel, or Up / Down / Left / Right | One position |
 | Page Up / Page Down, Home / End | The longest or shortest note |
 | Double-click | Back to 1/8 |
