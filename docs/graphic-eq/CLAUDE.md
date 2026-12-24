@@ -2,7 +2,7 @@
 
 Shared rules are in the root `CLAUDE.md`. These apply only to the graphic EQ, `graphic-eq.html`.
 
-- The spec and plan are approved (2026-12-24), and all three phases are built; phase 3 is in review. Work on the `slide-rule` branch.
+- All phases of `plan.md` are complete (2026-12-24).
 - The band widths (`EQ_WIDEST`, `EQ_NARROWEST`) were kept by the user after hearing them. Don't narrow them without asking.
 - Bands store slider positions (their boost at ±12 dB). Their sound depends on RANGE; never store actual decibels.
 - The sliders are one tab stop: Left and Right move between bands, Up and Down change the value.

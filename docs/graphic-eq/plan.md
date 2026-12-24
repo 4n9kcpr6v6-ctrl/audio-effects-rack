@@ -26,7 +26,7 @@ audio01/
 - **Test:** flat at 0; each band's peak and its neighbours'; RANGE halves the curve; no clicks with live sound; the router shares EQ copies; worst-case load with four effects.
 - **Your review:** play every sample through bold and gentle curves. Expect a round of adjustment by ear.
 
-### Phase 3: Acceptance (built, in review)
+### Phase 3: Acceptance (complete)
 - **Build:** fixes from the full checklist; the README, roadmap and root `CLAUDE.md` updated.
 - **Test:** section 8 of the spec, and every page's earlier checks, in Chrome.
 - **Your review:** the finished unit.

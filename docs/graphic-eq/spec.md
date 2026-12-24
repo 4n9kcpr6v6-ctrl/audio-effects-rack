@@ -1,6 +1,6 @@
 # Stereo Graphic Equalizer: Specification
 
-Status: approved on 2026-12-24, written from the step 4 interview (`docs/new-effects/notes.md`); phases 1-3 built; phase 3 (acceptance) in review. Product name: **SLIDE RULE**, subtitle **GRAPHIC EQUALIZER**, selector label **EQ**.
+Status: approved on 2026-12-24, written from the step 4 interview (`docs/new-effects/notes.md`); complete (step 4 of `docs/roadmap.md`); Firefox and Safari still to be checked. Product name: **SLIDE RULE**, subtitle **GRAPHIC EQUALIZER**, selector label **EQ**.
 
 ## 1. Overview
 

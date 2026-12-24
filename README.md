@@ -4,7 +4,7 @@ Four vintage-style audio effects that run in the browser: a graphic EQ, a tube d
 
 **[Try it live](https://audio-effects-rack.vercel.app)**: press a few sample keys and PLAY, light a key's corner lamp to send it through the effect on the page, then turn the knobs. Best in desktop Chrome, with headphones or speakers.
 
-![The Amber Echo tape delay: a dark brown rack panel with eight knobs, a mode lever and two amber VU meters, above a sample player with DRUMS, GUITAR, KEYS and ALL keys](preview.png)
+![The Amber Echo tape delay: a dark brown rack panel with eight knobs, a mode lever and two amber VU meters, above the sample player: 24 square keys with four pressed and three corner lamps lit, the effect selector knob with lamps for EQ, DRIVE, ECHO and SPRING, and PLAY, STOP and CLEAR](preview.png)
 
 ## The effects
 

@@ -30,3 +30,6 @@ Noted on 2026-12-23, for some time later: build something like this rack in Svel
 
 ## Effect selector knob: a slight glitch
 Noted on 2026-12-23, after phase 2 of the sample player: the user saw a slight glitch in the new effect selector knob, to adjust later. Ask what it looked like and when it happens (clicking the knob, clicking a name, the arrow keys, coming Back, or a lamp) before changing anything.
+
+## A walkthrough for first visits
+Noted on 2026-12-24 at the user's request. Every sample starts dry, so a first-time visitor hears no effect until they find a key's corner lamp. A short walkthrough of toast hints could guide a first visit, such as "Press a sample key", "Press PLAY" and "Light a corner lamp to hear the effect". Nothing is decided yet: interview the user before writing a spec. Things to settle include when it appears, how it is dismissed and remembered, keyboard and screen reader behaviour, and the rack's rule that only meters and lamps light up.
