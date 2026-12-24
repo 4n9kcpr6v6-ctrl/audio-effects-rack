@@ -1,6 +1,6 @@
 # Sample Player, Effects Together and Routing: Specification
 
-Status: approved on 2026-12-23; phases 1-3 complete; phase 4 (routing) in review, which ends step 3 of `docs/roadmap.md`; phase 5 waits for the provided samples. Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
+Status: approved on 2026-12-23; phases 1-4 complete (steps 2 and 3 of `docs/roadmap.md`, 2026-12-24); phase 5 waits for the provided samples. Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
 
 ## 1. Overview
 
@@ -130,22 +130,22 @@ Each unit's meters measure that unit's output: the samples routed through it, af
 ## 8. Acceptance criteria
 
 ### Player
-- [ ] 24 keys in three rows; up to 5 play at once, all in time; a 6th is refused with the hint.
-- [ ] The loudness of the mix stays within 3 dB whether 1 or 5 samples play.
-- [ ] CLEAR releases every key without a click.
-- [ ] Every key works by mouse, touch and keyboard, including its route.
+- [x] 24 keys in three rows; up to 5 play at once, all in time; a 6th is refused with the hint.
+- [x] The loudness of the mix stays within 3 dB whether 1 or 5 samples play.
+- [x] CLEAR releases every key without a click.
+- [x] Every key works by mouse, touch and keyboard, including its route. Touch was tested as pointer clicks, not on a touch device.
 
 ### Effects and routing
-- [ ] Each sample is heard only through the effects it is routed to, in the fixed order.
-- [ ] Off passes the sound through unchanged; switching makes no click.
-- [ ] An effect switched on and set up on one page is heard, with the same settings, on every other page.
-- [ ] Lamps and POWER always match.
-- [ ] Five samples with five different routes, and every effect on, play without dropouts at 60 fps in Chrome.
-- [ ] In that worst case the audio uses at most 20% of one core on the development Mac (measured offline), and an effect that is off or unrouted uses none.
+- [x] Each sample is heard only through the effects it is routed to, in the fixed order.
+- [x] Off passes the sound through unchanged; switching makes no click.
+- [x] An effect switched on and set up on one page is heard, with the same settings, on every other page.
+- [x] Lamps and POWER always match.
+- [x] Five samples with five different routes, and every effect on, play without dropouts at 60 fps in Chrome.
+- [x] In that worst case the audio uses at most 20% of one core on the development Mac (measured offline), and an effect that is off or unrouted uses none.
 
 ### Delivery
-- [ ] Every page passes its earlier checks, and works from disk.
-- [ ] No console errors or network requests.
+- [x] Every page passes its earlier checks, and works from disk.
+- [x] No console errors or network requests.
 
 ## 9. Audio
 
