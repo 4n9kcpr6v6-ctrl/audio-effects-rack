@@ -3336,7 +3336,7 @@ const Sound = (() => {
         <circle cy="3" r="18" fill="url(#knob-shadow)"/>
         <circle r="22" fill="none" pointer-events="all"/>
         ${ticks}
-        <g class="selector-pointer">
+        <g class="selector-pointer" style="transform: rotate(${BUILT[current].angle}deg)">
           <path class="selector-head" d="M-2.2 -18H2.2L6 -8.5A11 11 0 1 1 -6 -8.5Z"/>
           <path class="selector-line" d="M0 -15.5V-4"/>
         </g>
@@ -3416,8 +3416,8 @@ const Sound = (() => {
       lamps[i].style.top = `${y}px`;
     });
 
+    // The pointer is drawn at its angle from the start, so it does not turn as the page opens.
     const turnTo = (i) => { pointer.style.transform = `rotate(${BUILT[i].angle}deg)`; };
-    turnTo(current);
 
     function select(i, byKeyboard = false) {
       if (i === current) return;
@@ -3449,8 +3449,14 @@ const Sound = (() => {
       // Nothing to do.
     }
 
-    // Coming back with the browser's Back button can show this page as it was left.
-    addEventListener('pageshow', () => turnTo(current));
+    // Coming back with the browser's Back button can show this page as it was left, with the
+    // pointer turned away: put it back at once, without turning.
+    addEventListener('pageshow', () => {
+      pointer.style.transition = 'none';
+      turnTo(current);
+      pointer.getBoundingClientRect(); // applies the angle before the turn comes back
+      pointer.style.transition = '';
+    });
   }
 
   // ---- Startup ------------------------------------------------------------

@@ -28,8 +28,5 @@ Designed on 2026-12-23: QUARTZ LINE (digital delay), SLIDE RULE (graphic EQ) and
 ## A Svelte version
 Noted on 2026-12-23, for some time later: build something like this rack in Svelte. No spec yet; one will be written when the user starts it. On 2026-12-24 the user added WebAssembly, with more technologies to come; the README's "Next steps: requirements roadmap" holds the first requirements (R1.1-R2.4) and the efficiency reasoning. Until then this project stays plain HTML with no build step, as the root `CLAUDE.md` requires.
 
-## Effect selector knob: a slight glitch
-Noted on 2026-12-23, after phase 2 of the sample player: the user saw a slight glitch in the new effect selector knob, to adjust later. Ask what it looked like and when it happens (clicking the knob, clicking a name, the arrow keys, coming Back, or a lamp) before changing anything.
-
 ## A walkthrough for first visits
 Noted on 2026-12-24 at the user's request. Every sample starts dry, so a first-time visitor hears no effect until they find a key's corner lamp. A short walkthrough of toast hints could guide a first visit, such as "Press a sample key", "Press PLAY" and "Light a corner lamp to hear the effect". Nothing is decided yet: interview the user before writing a spec. Things to settle include when it appears, how it is dismissed and remembered, keyboard and screen reader behaviour, and the rack's rule that only meters and lamps light up.
