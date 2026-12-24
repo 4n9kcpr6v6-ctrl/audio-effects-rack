@@ -445,10 +445,10 @@ body {
 }
 .key[aria-checked="true"],
 .key[aria-pressed="true"],
-.key:active { color: var(--ink); }
+.key:active:not(:has(.key-route:active)) { color: var(--ink); }
 .key[aria-checked="true"] .key-cap,
 .key[aria-pressed="true"] .key-cap,
-.key:active .key-cap {
+.key:active:not(:has(.key-route:active)) .key-cap {
   transform: translateY(3px);
   background: linear-gradient(#1d1510, #2a2019);
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.8), inset 0 -1px rgb(232 220 192 / 0.1);
@@ -483,6 +483,20 @@ body {
 .key .lamp { position: relative; width: 8px; height: 8px; }
 .key .lamp::after { transition-duration: 120ms; }
 .key[aria-pressed="true"] .lamp::after { opacity: 1; }
+/* The corner lamp: lit when the sample goes through this page's effect. It travels with the
+   cap, and pressing it leaves the key where it is. */
+.key-route {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+}
+.key .key-route .lamp { position: absolute; left: 7px; top: 4px; margin: 0; width: 6px; height: 6px; }
+.sample-key .key-route .lamp::after { opacity: 0; }
+.sample-key[data-routed="true"] .key-route .lamp::after { opacity: 1; }
+.sample-key[aria-disabled="true"] .key-route { cursor: default; }
+.sample-key[aria-disabled="true"] .key-route .lamp { opacity: 0.4; }
 
 /* ---- Effect selector: a pointer knob that turns to the name of the current effect ---- */
 .selector {
@@ -1188,6 +1202,36 @@ const Core = (() => {
 
   const samplesDown = (store) => PLAYER_SAMPLES.filter(({ id }) => store.get(id)).map(({ id }) => id);
 
+  // ---- Routes (sample player spec section 9) ------------------------------
+
+  // Which effects each sample goes through: one switch per sample and effect, kept between
+  // pages. Every sample starts dry.
+  const routeId = (sampleId, effectId) => `${sampleId}>${effectId}`;
+  const routeParams = (effectIds) => Object.fromEntries(PLAYER_SAMPLES.flatMap(({ id, name }) =>
+    effectIds.map((effectId) => [routeId(id, effectId),
+      { type: 'switch', label: `${name} through ${effectId}`, default: false }])));
+
+  // Which copies of the effects are needed, and how they connect. `sources` are the samples
+  // playing, each with its route in signal order; `linear` holds the effects that only scale
+  // and add the sound. A linear effect is shared by every sample whose route after it is the
+  // same, so its copy is named by what follows it; any other effect gets a copy per sample.
+  // Returns each copy's effect, and every connection as [from, to], ending at 'out'.
+  function planRoutes(sources, linear) {
+    const copies = {};
+    const edges = new Set();
+    for (const { key, sample, route } of sources) {
+      let next = 'out';
+      for (const effectId of [...route].reverse()) {
+        const copy = linear.includes(effectId) ? `${effectId}>${next}` : `${effectId}@${sample}`;
+        copies[copy] = effectId;
+        edges.add(`${copy}\n${next}`);
+        next = copy;
+      }
+      edges.add(`${key}\n${next}`);
+    }
+    return { copies, edges: [...edges].map((edge) => edge.split('\n')) };
+  }
+
   // Different sounds add up in power, so n of them together are as loud as one at 1/sqrt(n).
   const mixGain = (count) => 1 / Math.sqrt(Math.max(1, count));
 
@@ -1521,6 +1565,7 @@ const Core = (() => {
   return {
     PARAMS: EFFECT_PARAMS.drive, EFFECT_PARAMS, PLAYER_PARAMS, snapshot, restore,
     CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness,
+    routeId, routeParams, planRoutes,
     fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
     createStore, createLevelMeter, needleAngle, limitSample,
     delaySettings, VOICES, shapeSample, driveSettings, reverbSettings, TANKS, prepareTank, renderSpring,
@@ -1541,18 +1586,19 @@ const Sound = (() => {
 
   // Plays every sample that is down, all on one clock, so each keeps its place in the loop.
   // `connect` receives the audio context and the player's output once, when sound starts.
+  // `connect(context)` returns where the samples go: `add(sampleId, node)` takes one sample's
+  // sound and returns a function to call once it has ended. The player knows nothing else.
   function createPlayerAudio(store, connect) {
     let context = null;
-    let mix = null;
+    let router = null;
     let startedAt = 0;
     const buffers = {}; // made when a sample is first played
-    const playing = {}; // sample ID: { source, fade }
+    const playing = {}; // sample ID: { source, fade, level }
 
     // Browsers allow sound only after a click or key press, so this waits for PLAY.
     function prepare() {
       context = new AudioContext({ latencyHint: 'playback' });
-      mix = new GainNode(context);
-      connect(context, mix);
+      router = connect(context);
     }
 
     function bufferFor(id) {
@@ -1573,9 +1619,15 @@ const Sound = (() => {
       const fade = new GainNode(context, { gain: 0 });
       fade.gain.setValueAtTime(0, time);
       fade.gain.linearRampToValueAtTime(1, time + CLIP_FADE);
-      source.connect(fade).connect(mix);
+      const level = new GainNode(context, { gain: Core.mixGain(Object.keys(playing).length + 1) });
+      source.connect(fade).connect(level);
+      const ended = router.add(id, level);
       source.start(time, (time - startedAt) % Core.CLIP_SECONDS);
-      playing[id] = { source, fade };
+      source.onended = () => {
+        level.disconnect();
+        ended();
+      };
+      playing[id] = { source, fade, level };
     }
 
     function stop(id) {
@@ -1584,7 +1636,6 @@ const Sound = (() => {
       fade.gain.setValueAtTime(1, time);
       fade.gain.linearRampToValueAtTime(0, time + CLIP_FADE);
       source.stop(time + CLIP_FADE);
-      source.onended = () => fade.disconnect();
       delete playing[id];
     }
 
@@ -1593,7 +1644,9 @@ const Sound = (() => {
       const wanted = store.get('playing') ? Core.samplesDown(store) : [];
       for (const id of Object.keys(playing)) if (!wanted.includes(id)) stop(id);
       for (const id of wanted) if (!playing[id]) start(id);
-      glide(context, mix.gain, Core.mixGain(wanted.length), MIX_GLIDE);
+      for (const { level } of Object.values(playing)) {
+        glide(context, level.gain, Core.mixGain(wanted.length), MIX_GLIDE);
+      }
     }
 
     store.subscribe((id) => {
@@ -1666,53 +1719,123 @@ const Sound = (() => {
     param.setTargetAtTime(value, context.currentTime + LEAD, timeConstant);
   }
 
-  // ---- Effects together ---------------------------------------------------
+  // ---- Routing (sample player spec section 9) -----------------------------
 
-  const SWITCH_REST = 0.1; // seconds after the fade before an effect that is off is disconnected
+  const SWITCH_REST = 0.1;   // seconds after a fade before a connection is removed
+  const TAIL_CHECK = 250;    // ms between checks of a copy that is ringing out
+  const TAIL_QUIET = 0.001;  // -60 dB: below this, a copy that is no longer used is removed
 
-  // One effect in the chain. Off passes the sound through unchanged, and once faded out the
-  // effect is disconnected, so it uses nothing. It is made the first time it is switched on.
-  // `tap` is the effect's own output, for its meters.
-  function createEffectSlot(context, store, create) {
-    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
-    const output = new GainNode(context);
-    const through = new GainNode(context, { gain: store.get('power') ? 0 : 1 });
-    const wet = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
-    const tap = new GainNode(context);
-    input.connect(through).connect(output);
-    wet.connect(output);
-    let effect = null;
-    let connected = false;
-    let restTimer = null;
+  // Sends each sample through the effects it is routed to, in signal order, using as few
+  // copies of the effects as sound the same (see `Core.planRoutes`). Effects that are off
+  // are skipped, so nothing is made for them. Every connection fades in and out, so routes
+  // and switches change without a click. A copy no longer used keeps ringing where it is,
+  // and is removed once quiet.
+  // `effects`: each { id, store, sound, linear } in signal order. `routeOf(sampleId)`: the
+  // IDs it is routed to. `routes`: the store those come from. `made(effectId, copy)` runs for
+  // each new copy, for the meters.
+  function createRouter(context, { effects, routes, routeOf, output, made }) {
+    const sources = new Map(); // key: { sample, node }
+    const copies = new Map();  // copy name: { id, effect, links }
+    const links = new Map();   // source key: Map of target name to its fading connection
+    let count = 0;
 
-    function wake() {
-      clearTimeout(restTimer);
-      effect ??= create(context, store);
-      if (connected) return;
-      input.connect(effect.input);
-      effect.output.connect(wet);
-      effect.output.connect(tap);
-      connected = true;
+    const byId = Object.fromEntries(effects.map((effect) => [effect.id, effect]));
+    const linear = effects.filter((effect) => effect.linear).map((effect) => effect.id);
+    const targetOf = (name) => (name === 'out' ? output : copies.get(name).effect.input);
+
+    function link(from, to) {
+      const gain = new GainNode(context, { gain: 0 });
+      from.connect(gain).connect(to);
+      glide(context, gain.gain, 1, POWER_FADE);
+      return gain;
     }
 
-    function rest() {
-      if (!connected) return;
-      input.disconnect(effect.input);
-      effect.output.disconnect();
-      connected = false;
+    function unlink(from, gain) {
+      glide(context, gain.gain, 0, POWER_FADE);
+      setTimeout(() => {
+        gain.disconnect();
+        try {
+          from.disconnect(gain);
+        } catch {
+          // Already gone: an ended sample, or a removed copy, drops all its connections.
+        }
+      }, (LEAD + SWITCH_REST) * 1000);
     }
 
-    if (store.get('power')) wake();
-    store.subscribe((id) => {
-      if (id !== 'power') return;
-      const on = store.get('power');
-      if (on) wake();
-      else restTimer = setTimeout(rest, (LEAD + SWITCH_REST) * 1000);
-      glide(context, through.gain, on ? 0 : 1, POWER_FADE);
-      glide(context, wet.gain, on ? 1 : 0, POWER_FADE);
-    });
+    // Brings one node's connections in line with the plan.
+    function relink(node, held, wanted) {
+      for (const [to, gain] of held) {
+        if (!wanted.has(to)) {
+          unlink(node, gain);
+          held.delete(to);
+        }
+      }
+      for (const to of wanted) if (!held.has(to)) held.set(to, link(node, targetOf(to)));
+    }
 
-    return { input, output, tap };
+    // Listens to a copy that is no longer used, and removes it once it is quiet.
+    function retire(copy) {
+      const listen = new AnalyserNode(context, { fftSize: 2048 });
+      const samples = new Float32Array(listen.fftSize);
+      copy.effect.output.connect(listen);
+      let quiet = 0;
+      const timer = setInterval(() => {
+        listen.getFloatTimeDomainData(samples);
+        const loudest = samples.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+        quiet = loudest < TAIL_QUIET ? quiet + 1 : 0;
+        if (quiet < 2) return;
+        clearInterval(timer);
+        for (const [, gain] of copy.links) unlink(copy.effect.output, gain);
+        setTimeout(() => {
+          copy.effect.output.disconnect();
+          copy.effect.close();
+        }, (LEAD + SWITCH_REST) * 1000);
+      }, TAIL_CHECK);
+    }
+
+    function update() {
+      const on = (id) => byId[id].store.get('power');
+      const plan = Core.planRoutes([...sources].map(([key, { sample }]) =>
+        ({ key, sample, route: routeOf(sample).filter((id) => byId[id] && on(id)) })), linear);
+
+      for (const [name, id] of Object.entries(plan.copies)) {
+        if (copies.has(name)) continue;
+        const effect = byId[id].sound(context, byId[id].store);
+        copies.set(name, { id, effect, links: new Map() });
+        made(id, effect);
+      }
+      for (const [name, copy] of copies) {
+        if (Object.hasOwn(plan.copies, name)) continue;
+        copies.delete(name);
+        retire(copy);
+      }
+
+      const wanted = new Map();
+      for (const [from, to] of plan.edges) {
+        if (!wanted.has(from)) wanted.set(from, new Set());
+        wanted.get(from).add(to);
+      }
+      for (const [key, { node }] of sources) relink(node, links.get(key), wanted.get(key) ?? new Set());
+      for (const [name, copy] of copies) relink(copy.effect.output, copy.links, wanted.get(name));
+    }
+
+    routes.subscribe(update);
+    for (const { store } of effects) store.subscribe((id) => { if (id === 'power') update(); });
+
+    return {
+      add(sample, node) {
+        const key = `sample ${count += 1}`;
+        sources.set(key, { sample, node });
+        links.set(key, new Map());
+        update();
+        return () => {
+          for (const [, gain] of links.get(key)) unlink(node, gain);
+          sources.delete(key);
+          links.delete(key);
+          update();
+        };
+      },
+    };
   }
 
   // ---- The delay ----------------------------------------------------------
@@ -1839,7 +1962,7 @@ const Sound = (() => {
     }
     loadTape();
 
-    store.subscribe((id) => {
+    const stopFollowing = store.subscribe((id) => {
       if (id === 'power') {
         const on = store.get('power');
         if (on) loadTape(); // blank tape, so old echoes do not return
@@ -1855,7 +1978,14 @@ const Sound = (() => {
       echoes.update(next);
     });
 
-    return { input, output };
+    return {
+      input,
+      output,
+      close() {
+        stopFollowing();
+        echoes.remove();
+      },
+    };
   }
 
   // ---- The drive ----------------------------------------------------------
@@ -1886,6 +2016,7 @@ const Sound = (() => {
         glide(context, bias.offset, next.offsets[voice]);
         glide(context, level.gain, next.levels[voice], levelTime);
       },
+      stop: () => bias.stop(),
     };
   }
 
@@ -1918,7 +2049,7 @@ const Sound = (() => {
     straight.output.connect(clean).connect(level);
 
     let driveGain = settings.driveGain;
-    store.subscribe((id) => {
+    const stopFollowing = store.subscribe((id) => {
       if (id === 'power') {
         glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
         return;
@@ -1936,7 +2067,14 @@ const Sound = (() => {
       for (const voice of voices) voice.update(next, rising ? DRIVE_FAST : DRIVE_SLOW);
     });
 
-    return { input, output };
+    return {
+      input,
+      output,
+      close() {
+        stopFollowing();
+        for (const voice of voices) voice.stop();
+      },
+    };
   }
 
   // ---- The reverb ---------------------------------------------------------
@@ -2017,6 +2155,10 @@ const Sound = (() => {
         for (const spring of [...ringing]) remove(spring);
         renew();
       },
+      close() {
+        clearTimeout(timer);
+        for (const spring of [...ringing]) remove(spring);
+      },
     };
   }
 
@@ -2050,7 +2192,7 @@ const Sound = (() => {
     drive.output.connect(ease).connect(tank.input);
     tank.output.connect(rumble).connect(tone).connect(wet).connect(level);
 
-    store.subscribe((id) => {
+    const stopFollowing = store.subscribe((id) => {
       if (id === 'power') {
         const on = store.get('power');
         if (on) tank.clear(); // so an old tail does not return
@@ -2070,13 +2212,20 @@ const Sound = (() => {
       glide(context, level.gain, next.outputGain);
     });
 
-    return { input, output };
+    return {
+      input,
+      output,
+      close() {
+        stopFollowing();
+        tank.close();
+      },
+    };
   }
 
   // ---- Exports ------------------------------------------------------------
 
   return {
-    createPlayerAudio, createMeterTap, createLimiter, createEffectSlot,
+    createPlayerAudio, createMeterTap, createLimiter, createRouter,
     createDelayAudio, createDriveAudio, createReverbAudio,
   };
 })();
@@ -2097,11 +2246,10 @@ const Sound = (() => {
 
   const SAVE_AFTER = 300; // ms after the last change
 
-  // Keeps an effect's settings in this browser, so they survive page switches and reloads.
-  // Without storage (blocked, or full) the page works as before, just without remembering.
-  function createSettingsMemory(store, effectId) {
-    const key = `rack:settings:${effectId}`;
-    const params = Core.EFFECT_PARAMS[effectId];
+  // Keeps a store's settings in this browser, under `key`, so they survive page switches and
+  // reloads: each effect's settings, and the routes. Without storage (blocked, or full) the
+  // page works as before, just without remembering.
+  function createSettingsMemory(store, params, key) {
     try {
       Core.restore(params, store, localStorage.getItem(key));
     } catch {
@@ -2580,7 +2728,9 @@ const Sound = (() => {
 
   // The 24 sample keys: any of them down at once, up to MAX_SAMPLES. One tab stop for the
   // whole grid; the arrow keys move between keys, and Space or Enter presses one.
-  function createSampleKeys(store, count, status) {
+  // Each key's corner lamp, or E, sends that sample through this page's effect or not:
+  // `route` is { store, idOf(sampleId), name }, and the player knows nothing more of it.
+  function createSampleKeys(store, route, count, status) {
     const grid = element('sample-keys');
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Samples');
@@ -2588,25 +2738,47 @@ const Sound = (() => {
     let refusedTimer = null;
 
     const keys = Core.PLAYER_SAMPLES.map(({ id, lines, name, generated }, i) => {
-      const { key } = createKey(lines);
+      const { key, cap } = createKey(lines);
       key.classList.add('sample-key');
       key.setAttribute('aria-label', name);
       key.tabIndex = i === focused ? 0 : -1;
-      if (!generated) {
+      const lamp = element('key-route');
+      lamp.append(element('lamp'));
+      cap.append(lamp);
+      if (generated) {
+        const routeId = route.idOf(id);
+        keepDrawn(route.store, routeId, () => {
+          const routed = route.store.get(routeId);
+          key.dataset.routed = routed;
+          key.setAttribute('aria-describedby', routed ? 'sample-routed' : 'sample-dry');
+        });
+      } else {
         key.setAttribute('aria-disabled', 'true');
         key.setAttribute('aria-describedby', 'sample-waiting');
       }
-      key.addEventListener('click', () => {
+      key.addEventListener('click', (event) => {
         focusKey(i, false);
-        if (generated) toggle(id);
+        if (!generated) return;
+        if (event.target.closest('.key-route')) toggleRoute(id);
+        else toggle(id);
       });
       keepDrawn(store, id, () => key.setAttribute('aria-pressed', store.get(id)));
       keepDrawn(store, id, drawCount);
       return key;
     });
-    const waiting = element('visually-hidden', 'Not available yet');
-    waiting.id = 'sample-waiting';
-    grid.append(...keys, waiting);
+    const hint = (id, text) => {
+      const hidden = element('visually-hidden', text);
+      hidden.id = id;
+      return hidden;
+    };
+    grid.append(...keys, hint('sample-waiting', 'Not available yet'),
+      hint('sample-routed', `Through ${route.name}. E to change`),
+      hint('sample-dry', `Not through ${route.name}. E to change`));
+
+    function toggleRoute(id) {
+      const routeId = route.idOf(id);
+      route.store.set(routeId, !route.store.get(routeId));
+    }
 
     function toggle(id) {
       if (store.get(id)) {
@@ -2639,6 +2811,11 @@ const Sound = (() => {
 
     grid.addEventListener('keydown', (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === 'e' || event.key === 'E') {
+        event.preventDefault();
+        if (Core.PLAYER_SAMPLES[focused].generated) toggleRoute(Core.PLAYER_SAMPLES[focused].id);
+        return;
+      }
       const row = Math.floor(focused / ROW_LENGTH) * ROW_LENGTH;
       const target = {
         ArrowLeft: focused - 1, ArrowRight: focused + 1,
@@ -2653,12 +2830,12 @@ const Sound = (() => {
     return grid;
   }
 
-  function createPlayerPanel(panel, store) {
+  function createPlayerPanel(panel, store, route) {
     const count = element('sample-count');
     count.setAttribute('aria-hidden', 'true'); // each key already says whether it is down
     const status = element('visually-hidden');
     status.setAttribute('role', 'status');
-    const grid = createSampleKeys(store, count, status);
+    const grid = createSampleKeys(store, route, count, status);
 
     const transport = (label, top) => {
       const { key, cap } = createKey([label]);
@@ -2687,14 +2864,15 @@ const Sound = (() => {
 
   // Every effect, in signal order, which is also clockwise round the selector from bottom
   // left. Each built effect is its own page, with its sound code; the others show a dot,
-  // and the knob skips them. Every built effect that is on plays, on every page.
+  // and the knob skips them. Every built effect that is on plays, on every page. `linear`
+  // effects only scale and add the sound, so samples can share a copy (Core.planRoutes).
   const EFFECTS = [
-    { id: 'eq', label: 'EQ', name: 'Graphic equalizer', page: null, angle: -150 },
-    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90, sound: Sound.createDriveAudio },
-    { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30 },
-    { id: 'delay', label: 'DELAY', name: 'Digital delay', page: null, angle: 30 },
-    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90, sound: Sound.createDelayAudio },
-    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150, sound: Sound.createReverbAudio },
+    { id: 'eq', label: 'EQ', name: 'Graphic equalizer', page: null, angle: -150, linear: true },
+    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90, sound: Sound.createDriveAudio, linear: false },
+    { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30, linear: false },
+    { id: 'delay', label: 'DELAY', name: 'Digital delay', page: null, angle: 30, linear: true },
+    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90, sound: Sound.createDelayAudio, linear: true },
+    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150, sound: Sound.createReverbAudio, linear: true },
   ];
   const BUILT = EFFECTS.filter((effect) => effect.page);
   const SELECTOR_CENTER = { x: 107, y: 95 }; // in the selector's zone
@@ -2848,7 +3026,7 @@ const Sound = (() => {
   const effectId = document.querySelector('[data-effect]').dataset.effect;
   const stores = Object.fromEntries(BUILT.map(({ id }) => {
     const effectStore = Core.createStore(Core.EFFECT_PARAMS[id]);
-    createSettingsMemory(effectStore, id);
+    createSettingsMemory(effectStore, Core.EFFECT_PARAMS[id], `rack:settings:${id}`);
     return [id, effectStore];
   }));
   const store = stores[effectId];
@@ -2867,26 +3045,37 @@ const Sound = (() => {
   panel.getBoundingClientRect();
   createPowerSwitch(document.querySelector('[data-power]'), store, panel);
 
+  // Which keys are down is kept between pages too; playback is not, so each page starts stopped.
   const playerStore = Core.createStore(Core.PLAYER_PARAMS);
+  const keyParams = Object.fromEntries(Core.PLAYER_SAMPLES.map(({ id }) => [id, Core.PLAYER_PARAMS[id]]));
+  createSettingsMemory(playerStore, keyParams, 'rack:samples');
   const playerPanel = document.querySelector('.player');
-  createPlayerPanel(playerPanel, playerStore);
+  // Which effects each sample goes through. The corner lamps show this page's effect.
+  const routeParams = Core.routeParams(BUILT.map(({ id }) => id));
+  const routeStore = Core.createStore(routeParams);
+  createSettingsMemory(routeStore, routeParams, 'rack:routes');
+  createPlayerPanel(playerPanel, playerStore, {
+    store: routeStore,
+    idOf: (sampleId) => Core.routeId(sampleId, effectId),
+    name: BUILT.find(({ id }) => id === effectId).name,
+  });
   createEffectSelector(playerPanel, effectId, stores, () => playerStore.set('playing', false));
 
-  // Every built effect, in signal order. Those that are off pass the sound straight through.
-  // The meters measure this page's effect alone.
+  // Each sample goes through the effects it is routed to that are on, in signal order. The
+  // meters measure this page's effect alone: every copy of it.
   let meterTap = null; // exists once sound has started
-  Sound.createPlayerAudio(playerStore, (context, output) => {
+  Sound.createPlayerAudio(playerStore, (context) => {
     const limiter = Sound.createLimiter(context);
     meterTap = Sound.createMeterTap(context);
-    let end = output;
-    for (const { id, sound } of BUILT) {
-      const slot = Sound.createEffectSlot(context, stores[id], sound);
-      end.connect(slot.input);
-      end = slot.output;
-      if (id === effectId) slot.tap.connect(meterTap.input);
-    }
-    end.connect(limiter.input);
     limiter.output.connect(context.destination);
+    return Sound.createRouter(context, {
+      effects: BUILT.map(({ id, sound, linear }) => ({ id, sound, linear, store: stores[id] })),
+      routes: routeStore,
+      routeOf: (sampleId) => BUILT.map(({ id }) => id)
+        .filter((id) => routeStore.get(Core.routeId(sampleId, id))),
+      output: limiter.input,
+      made: (id, copy) => { if (id === effectId) copy.output.connect(meterTap.input); },
+    });
   });
 
   // ---- Animation loop: the only place that draws changes ------------------

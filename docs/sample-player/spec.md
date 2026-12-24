@@ -1,6 +1,6 @@
 # Sample Player, Effects Together and Routing: Specification
 
-Status: approved on 2026-12-23; phases 1-2 complete (step 2 of `docs/roadmap.md`), phases 3-4 next (step 3). Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
+Status: approved on 2026-12-23; phases 1-3 complete; phase 4 (routing) in review, which ends step 3 of `docs/roadmap.md`; phase 5 waits for the provided samples. Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
 
 ## 1. Overview
 
@@ -32,7 +32,7 @@ Uploading samples, a volume for each sample, different effect settings for each 
 ### Player store
 | ID | Values | Default | Kept between pages |
 |---|---|---|---|
-| `samples` | Up to 5 sample IDs | none | No |
+| `samples` | Up to 5 sample IDs | none | Yes (agreed on 2026-12-24) |
 | `playing` | on, off | off | No |
 | `routes` | For each sample, the effects it goes through | Every sample goes through none | Yes |
 
@@ -108,7 +108,7 @@ In the effect order, clockwise from bottom left, so the dial reads like the sign
 
 ### Transport
 - PLAY and STOP work as now.
-- Switching pages stops playback. The new page keeps every setting, key route and on/off state, but starts stopped.
+- Switching pages stops playback. The new page keeps every setting, the keys that are down, every key route and on/off state, but starts stopped.
 
 ## 6. Meters
 
@@ -123,8 +123,8 @@ Each unit's meters measure that unit's output: the samples routed through it, af
 | `loadProvidedSamples` | Decodes the sounds in `samples.js` |
 | `EFFECTS` | Every effect: ID, name, selector label, angle, page, and its sound code |
 | `EFFECT_PARAMS` | Every effect's settings, on every page; each page shows one of them as `PARAMS` |
-| `createEffectSlot` | One effect in the chain: passes the sound through while it is off, crossfades on switching, and disconnects the effect once it has faded out. The effect is made the first time it is switched on |
-| `createRouter` | Builds the routing described in section 9: per-sample copies of effects that distort, shared copies of the others, and connects and disconnects them as samples and routes change |
+| `routeParams`, `planRoutes` | The route store's switches, and which copies of the effects a set of routes needs and how they connect: pure, so the tests run it in Node |
+| `createRouter` | Builds the routing described in section 9: per-sample copies of effects that distort, shared copies of the others, and connects and disconnects them as samples and routes change. Every connection fades in and out; a copy no longer used rings out and is removed below -60 dB |
 | `createSampleGrid`, `createEffectSelector`, `createTransport` | The player's controls |
 
 ## 8. Acceptance criteria

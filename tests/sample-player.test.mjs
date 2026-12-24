@@ -129,3 +129,46 @@ test('samples are the same every time, and quick to make', () => {
     assert.ok(timings[id] < 250, `${id} took ${timings[id].toFixed(0)} ms`);
   }
 });
+
+test('routes: one switch per sample and effect, every sample starting dry', () => {
+  const params = Core.routeParams(['drive', 'echo', 'spring']);
+  assert.equal(Object.keys(params).length, 72);
+  assert.equal(Core.routeId('pad', 'echo'), 'pad>echo');
+  assert.ok(Object.values(params).every((p) => p.type === 'switch' && p.default === false));
+  const store = Core.createStore(params);
+  Core.restore(params, store, JSON.stringify({ 'pad>echo': true, 'pad>bits': true, 'hats>echo': 'yes' }));
+  assert.equal(store.get('pad>echo'), true);
+  assert.equal(store.get('hats>echo'), false);
+});
+
+test('routing plan: linear effects shared when the rest of the route matches, others per sample', () => {
+  const linear = ['eq', 'delay', 'echo', 'spring'];
+  const sorted = (edges) => edges.map((e) => e.join(' -> ')).sort();
+  const dry = Core.planRoutes([{ key: 'a', sample: 'pad', route: [] }], linear);
+  assert.deepEqual(dry.copies, {});
+  assert.deepEqual(sorted(dry.edges), ['a -> out']);
+
+  const plan = Core.planRoutes([
+    { key: 'a', sample: 'kick-snare', route: [] },
+    { key: 'b', sample: 'picked-guitar', route: ['spring'] },
+    { key: 'c', sample: 'synth-bass', route: ['drive'] },
+    { key: 'd', sample: 'pad', route: ['drive', 'echo', 'spring'] },
+    { key: 'e', sample: 'e-piano', route: ['echo', 'spring'] },
+    { key: 'f', sample: 'hats', route: ['echo'] },
+  ], linear);
+  assert.deepEqual(plan.copies, {
+    'spring>out': 'spring', 'drive@synth-bass': 'drive', 'echo>spring>out': 'echo',
+    'drive@pad': 'drive', 'echo>out': 'echo',
+  });
+  assert.deepEqual(sorted(plan.edges), [
+    'a -> out', 'b -> spring>out', 'c -> drive@synth-bass', 'd -> drive@pad',
+    'drive@pad -> echo>spring>out', 'drive@synth-bass -> out', 'e -> echo>spring>out',
+    'echo>out -> out', 'echo>spring>out -> spring>out', 'f -> echo>out', 'spring>out -> out',
+  ]);
+
+  // The worst case for five samples: one reverb, at most two echoes and five drives.
+  const routes = [['drive', 'echo', 'spring'], ['drive', 'echo'], ['drive', 'spring'], ['drive'], ['echo', 'spring']];
+  const worst = Core.planRoutes(routes.map((route, i) => ({ key: `s${i}`, sample: `x${i}`, route })), linear);
+  const count = (id) => Object.values(worst.copies).filter((x) => x === id).length;
+  assert.deepEqual([count('drive'), count('echo'), count('spring')], [4, 2, 1]);
+});
