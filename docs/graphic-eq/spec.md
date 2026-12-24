@@ -1,6 +1,6 @@
 # Stereo Graphic Equalizer: Specification
 
-Status: approved on 2026-12-24, written from the step 4 interview (`docs/new-effects/notes.md`); phase 1 in progress. Product name: **SLIDE RULE**, subtitle **GRAPHIC EQUALIZER**, selector label **EQ**.
+Status: approved on 2026-12-24, written from the step 4 interview (`docs/new-effects/notes.md`); phases 1 and 2 built; phase 2 in review. Product name: **SLIDE RULE**, subtitle **GRAPHIC EQUALIZER**, selector label **EQ**.
 
 ## 1. Overview
 
@@ -147,7 +147,8 @@ Signal path: 15 peaking filters in series, one per band, then OUT, meters, limit
 | OUT | Final level, to make up for boosts or cuts |
 | POWER | Off passes the sound through unchanged, as on every effect |
 
-- **Proportional width:** each band's width depends on how far it is moved, as on vintage graphic EQs. Near 0 a band is about two octaves wide (Q about 0.7); at a full 12 dB it narrows to two-thirds of an octave (Q about 2.1). The exact curve is tuned by ear in phase 2.
+- **Proportional width:** each band's width depends on how far it is moved, as on vintage graphic EQs. Near 0 a band is about two octaves wide (Q about 0.7); at a full 12 dB it narrows to two-thirds of an octave (Q about 2.1), following `Q = 0.7 * 3^(|boost| / 12)`. Measured: a +2 dB move is 1.6 octaves wide at half height, a +12 dB one 0.7 octaves.
+- **Neighbours add up**, as on vintage graphic EQs: with every band at +6 dB, the curve reaches 10.5-13.8 dB between 100 Hz and 8 kHz. Narrower bands would stack less but make small moves sharper; the choice is made by ear in the phase 2 review.
 - Gains and widths glide with the rack's smoothing rules, so moving a slider never clicks.
 - The EQ is linear: it only scales and adds the sound. So samples share one copy whenever the rest of their route matches (section 9 of `docs/sample-player/spec.md`); as the first effect, it needs one copy for each different route after it.
 - Boosts can raise the level a lot. The limiter keeps the sound below -1 dBFS, and OUT brings it back down.

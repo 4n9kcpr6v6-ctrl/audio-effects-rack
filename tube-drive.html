@@ -216,6 +216,76 @@ body {
 .readout-input::selection { background: var(--ink); color: var(--panel-lo); }
 [hidden] { display: none; }
 
+/* ---- Sliders: Bakelite caps in recessed slots, lit by nothing ---- */
+.slider-ticks { position: absolute; left: 0; top: 0; pointer-events: none; }
+.slider-tick { stroke: var(--ink); stroke-opacity: 0.45; stroke-width: 1; }
+.slider {
+  position: absolute;
+  top: 25px;
+  width: 30px;
+  height: 106px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.slider-slot {
+  position: absolute;
+  left: 13.5px;
+  top: 3px;
+  width: 3px;
+  height: 100px;
+  border-radius: 1.5px;
+  background: #000;
+  box-shadow: inset 0 1px 1px #000, 0 1px 0 rgb(232 220 192 / 0.12);
+}
+.slider-cap {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  width: 20px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(var(--knob-hi), #261c15 55%, var(--knob-lo));
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.3), 0 2px 2px rgb(0 0 0 / 0.75);
+}
+.slider-cap::after { /* the cream line across */
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 4.5px;
+  height: 1px;
+  background: var(--ink);
+}
+.slider:focus { outline: none; }
+.slider:focus-visible .slider-cap { outline: 2px solid var(--ink); outline-offset: 2px; }
+.slider-label {
+  position: absolute;
+  top: 142px;
+  width: 30px;
+  transform: translateY(-50%);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-indent: 0.04em;
+}
+.bank-readout {
+  position: absolute;
+  left: 14px;
+  top: 82px;
+  height: 18px;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bank-value { cursor: text; border-bottom: 1px solid transparent; }
+.bank-readout.shown .bank-value { border-bottom-color: var(--ink-dim); }
+.bank-input { top: 82px; }
+
 /* ---- Switches: a steel lever in a dark slot ---- */
 .switch-slot { fill: #000; fill-opacity: 0.75; stroke: var(--ink); stroke-opacity: 0.14; }
 .switch-lever { transition: transform 80ms ease-out; }
@@ -673,6 +743,28 @@ const Core = (() => {
     dialMax: 100, ticks: range(0, 100, 10), majorTick: null,
   });
 
+  // The graphic EQ's 15 bands, two-thirds of an octave apart (graphic EQ spec section 2).
+  const EQ_BANDS = [
+    [25, '25'], [40, '40'], [63, '63'], [100, '100'], [160, '160'], [250, '250'], [400, '400'],
+    [630, '630'], [1000, '1K'], [1600, '1.6K'], [2500, '2.5K'], [4000, '4K'], [6300, '6.3K'],
+    [10000, '10K'], [16000, '16K'],
+  ].map(([hz, label]) => {
+    const kilo = hz >= 1000;
+    const number = kilo ? hz / 1000 : hz;
+    return {
+      id: `b${label.includes('.') ? label.replace('.', 'k').slice(0, -1) : label.toLowerCase()}`, // b1k6
+      hz, label,
+      name: `${number} ${kilo ? 'kHz' : 'Hz'}`,
+      spoken: `${number} ${kilo ? 'kilohertz' : 'hertz'}`,
+    };
+  });
+
+  // A band stores its slider's position, written as its boost at ±12 dB (see bandScale).
+  const band = ({ label, spoken }) => ({
+    type: 'knob', label, min: -12, max: 12, default: 0, step: 0.5, fineStep: 0.1,
+    taper: 'linear', unit: 'dB', spokenUnit: 'decibels', band: spoken,
+  });
+
   // Every effect's settings, by effect ID. Each page shows one of them as PARAMS; the others
   // are still needed, because every effect that is on plays on every page.
   const EFFECT_PARAMS = {
@@ -740,6 +832,18 @@ const Core = (() => {
       mix: percent('MIX', 35),
       output: decibels('OUT'),
     },
+    eq: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      ...Object.fromEntries(EQ_BANDS.map((b) => [b.id, band(b)])),
+      range: {
+        type: 'choice', label: 'RANGE', default: 12,
+        options: [
+          { value: 12, label: '±12', name: '12 decibels' },
+          { value: 6, label: '±6', name: '6 decibels' },
+        ],
+      },
+      output: decibels('OUT'),
+    },
   };
 
   // ---- Scaling and formatting (knob parameters) ---------------------------
@@ -792,6 +896,41 @@ const Core = (() => {
     if (!match) return null;
     if (match[2] && match[2].toLowerCase() !== param.unit.toLowerCase()) return null;
     return quantize(param, Number(match[1]), true);
+  }
+
+  // ---- EQ bands (graphic EQ spec section 2) --------------------------------
+
+  // A band's slider position times this is its boost in decibels, so switching RANGE keeps
+  // every slider where it is. Steps, readouts and typed values are in actual decibels.
+  const bandScale = (rangeDb) => rangeDb / 12;
+
+  const bandStep = (param, scale) => ({ ...param, step: param.step / scale, fineStep: param.fineStep / scale });
+
+  // Rounds a slider position so that its boost is a whole step, at the current range.
+  const quantizeBand = (param, position, scale, fine = false) =>
+    quantize(bandStep(param, scale), position, fine);
+
+  const stepBand = (param, position, scale, count, fine = false) =>
+    stepBy(bandStep(param, scale), position, count, fine);
+
+  // One decimal, or two when the range halves a fine step, such as "+1.25 dB".
+  function formatBand(position, scale) {
+    const boost = Number((position * scale).toFixed(2)) + 0;
+    const text = Math.abs(boost * 10 - Math.round(boost * 10)) < 1e-6
+      ? Math.abs(boost).toFixed(1) : Math.abs(boost).toFixed(2);
+    return `${boost < 0 ? '-' : '+'}${text} dB`;
+  }
+
+  function speakBand(position, scale) {
+    const boost = Number((position * scale).toFixed(2)) + 0;
+    if (boost === 0) return '0 decibels';
+    return `${boost < 0 ? 'minus' : 'plus'} ${Math.abs(boost)} decibels`;
+  }
+
+  // Typed decibels to a slider position, or null if the text is not a number in decibels.
+  function parseBand(param, text, scale) {
+    const boost = parse({ ...param, min: -12 * scale, max: 12 * scale }, text);
+    return boost === null ? null : clamp(Number((boost / scale).toFixed(2)) + 0, param.min, param.max);
   }
 
   // ---- Kept settings ------------------------------------------------------
@@ -1007,6 +1146,24 @@ const Core = (() => {
       toneHz: 1000 * 8 ** (store.get('tone') / 100),
       dryGain: Math.cos(blend),
       wetGain: Math.sin(blend),
+      outputGain: gain(store.get('output')),
+    };
+  }
+
+  // ---- EQ settings (graphic EQ spec section 9) -----------------------------
+
+  const EQ_WIDEST = 0.7;   // Q of a band moved a little: about two octaves
+  const EQ_NARROWEST = 2.1; // Q at a full 12 dB: two-thirds of an octave
+
+  // Each band's boost and width, and the output gain. Like vintage graphic EQs, a band
+  // narrows as it is moved further, so small moves are broad and gentle.
+  function eqSettings(store) {
+    const scale = bandScale(store.get('range'));
+    return {
+      bands: EQ_BANDS.map(({ id, hz }) => {
+        const boost = store.get(id) * scale;
+        return { hz, boost, q: EQ_WIDEST * (EQ_NARROWEST / EQ_WIDEST) ** (Math.abs(boost) / 12) };
+      }),
       outputGain: gain(store.get('output')),
     };
   }
@@ -1566,6 +1723,7 @@ const Core = (() => {
     PARAMS: EFFECT_PARAMS.drive, EFFECT_PARAMS, PLAYER_PARAMS, snapshot, restore,
     CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness,
     routeId, routeParams, planRoutes,
+    EQ_BANDS, bandScale, quantizeBand, stepBand, formatBand, speakBand, parseBand, eqSettings,
     fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
     createStore, createLevelMeter, needleAngle, limitSample,
     delaySettings, VOICES, shapeSample, driveSettings, reverbSettings, TANKS, prepareTank, renderSpring,
@@ -2222,11 +2380,43 @@ const Sound = (() => {
     };
   }
 
+  // ---- The graphic EQ -----------------------------------------------------
+
+  // The pattern for every effect: one input, one output, and a store to follow. One peaking
+  // filter per band, in series, then OUT. Only filters and gains, so the EQ stays linear and
+  // samples can share a copy.
+  function createEqAudio(context, store) {
+    const settings = Core.eqSettings(store);
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const filters = settings.bands.map(({ hz, boost, q }) =>
+      new BiquadFilterNode(context, { type: 'peaking', frequency: hz, gain: boost, Q: q }));
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    let end = input;
+    for (const filter of filters) end = end.connect(filter);
+    end.connect(level).connect(output);
+
+    const stopFollowing = store.subscribe((id) => {
+      if (id === 'power') {
+        glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
+        return;
+      }
+      const next = Core.eqSettings(store);
+      next.bands.forEach(({ boost, q }, i) => {
+        glide(context, filters[i].gain, boost, FILTER_GLIDE);
+        glide(context, filters[i].Q, q, FILTER_GLIDE);
+      });
+      glide(context, level.gain, next.outputGain);
+    });
+
+    return { input, output, close: stopFollowing };
+  }
+
   // ---- Exports ------------------------------------------------------------
 
   return {
     createPlayerAudio, createMeterTap, createLimiter, createRouter,
-    createDelayAudio, createDriveAudio, createReverbAudio,
+    createEqAudio, createDelayAudio, createDriveAudio, createReverbAudio,
   };
 })();
 </script>
@@ -2534,6 +2724,246 @@ const Sound = (() => {
     });
   }
 
+  // ---- Sliders: the graphic EQ's bands -------------------------------------
+
+  const SLIDER_TOP = 25;         // px: the top of each slider's column in the unit
+  const SLIDER_TRAVEL = 88;      // px of cap travel, from full boost to full cut
+  const SLIDER_HEIGHT = 106;     // px: each slider's column, its click area
+  const SLIDER_NOTCH = 4;        // screen px of dragging that the cap stays at 0
+  const SLIDER_FINE = 5;         // Shift + drag is this many times slower
+
+  // One band's slider. Its value is the slider position; `scale()` gives the boost it makes
+  // at the current RANGE. The cap follows the pointer along its slot, sticking briefly at 0.
+  // `typeValue()` asks the bank to open its readout for typing.
+  function createSlider(store, id, { scale, typeValue }) {
+    const param = Core.PARAMS[id];
+    const slider = element('slider');
+    slider.tabIndex = -1;
+    slider.setAttribute('role', 'slider');
+    slider.setAttribute('aria-orientation', 'vertical');
+    slider.setAttribute('aria-label', param.band);
+    slider.setAttribute('aria-valuemin', param.min);
+    slider.setAttribute('aria-valuemax', param.max);
+    const cap = element('slider-cap');
+    slider.append(element('slider-slot'), cap);
+
+    keepDrawn(store, id, draw);
+    keepDrawn(store, 'range', draw);
+    function draw() {
+      const value = store.get(id);
+      cap.style.transform = `translateY(${(param.max - value) / (param.max - param.min) * SLIDER_TRAVEL}px)`;
+      slider.setAttribute('aria-valuenow', value);
+      slider.setAttribute('aria-valuetext', Core.speakBand(value, scale()));
+    }
+
+    const change = (value) => {
+      store.set(id, value);
+      if (drag) drag.raw = toRaw(store.get(id));
+    };
+
+    // Dragging. `raw` is unrounded and has a notch of extra travel at 0.
+    let drag = null;
+    const toRaw = (value) => value + Math.sign(value) * (drag ? drag.notch : 0);
+    const fromRaw = (raw) => (Math.abs(raw) <= drag.notch ? 0 : raw - Math.sign(raw) * drag.notch);
+
+    slider.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || drag) return;
+      slider.focus({ preventScroll: true });
+      slider.setPointerCapture(event.pointerId);
+      // Measured once, at the start: the panel's scale turns screen px into slider units.
+      const perPixel = (param.max - param.min)
+        / (SLIDER_TRAVEL * slider.getBoundingClientRect().height / SLIDER_HEIGHT);
+      drag = { pointer: event.pointerId, y: event.clientY, moving: false, perPixel, notch: 0 };
+      drag.notch = SLIDER_NOTCH / 2 * perPixel;
+      drag.raw = toRaw(store.get(id));
+    });
+
+    slider.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.pointer) return;
+      if (event.buttons === 0) {
+        drag = null;
+        return;
+      }
+      const distance = drag.y - event.clientY;
+      if (!drag.moving && Math.abs(distance) < DRAG_THRESHOLD) return;
+      drag.y = event.clientY;
+      if (!drag.moving) {
+        drag.moving = true;
+        return;
+      }
+      if (distance === 0) return;
+      const reach = param.max + drag.notch;
+      const speed = event.shiftKey ? drag.perPixel / SLIDER_FINE : drag.perPixel;
+      drag.raw = Math.min(reach, Math.max(-reach, drag.raw + distance * speed));
+      store.set(id, Core.quantizeBand(param, fromRaw(drag.raw), scale(), event.shiftKey));
+    });
+
+    slider.addEventListener('lostpointercapture', (event) => {
+      if (drag && event.pointerId === drag.pointer) drag = null;
+    });
+
+    slider.addEventListener('dblclick', () => change(param.default));
+
+    let scrolled = 0;
+    slider.addEventListener('wheel', (event) => {
+      if (event.ctrlKey) return;
+      event.preventDefault();
+      const { deltaX, deltaY } = event;
+      const delta = -(Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY)
+        * WHEEL_UNIT[event.deltaMode];
+      if (delta * scrolled < 0) scrolled = 0;
+      scrolled += delta;
+      const steps = Math.trunc(scrolled / WHEEL_STEP);
+      if (steps === 0) return;
+      scrolled -= steps * WHEEL_STEP;
+      change(Core.stepBand(param, store.get(id), scale(), steps, event.shiftKey));
+    }, { passive: false });
+    slider.addEventListener('pointerleave', () => { scrolled = 0; });
+
+    // Up and Down change the value; Left and Right belong to the bank.
+    slider.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const step = (count, fine) => change(Core.stepBand(param, store.get(id), scale(), count, fine));
+      switch (event.key) {
+        case 'ArrowUp': step(1, event.shiftKey); break;
+        case 'ArrowDown': step(-1, event.shiftKey); break;
+        case 'PageUp': step(10); break;
+        case 'PageDown': step(-10); break;
+        case 'Home': change(param.max); break;
+        case 'End': change(param.min); break;
+        case 'Enter': if (!event.repeat) typeValue(); break;
+        default: return;
+      }
+      event.preventDefault();
+    });
+
+    return slider;
+  }
+
+  // The bands as one tab stop, with ticks between them, the frequencies below, and one
+  // readout (in `readoutZone`) for the band being dragged or focused.
+  function createSliderBank(zone, store, readoutZone) {
+    const scale = () => Core.bandScale(store.get('range'));
+    const bands = Core.EQ_BANDS;
+    const width = Number(zone.style.getPropertyValue('--w')) / bands.length;
+    let focused = 0;
+    let active = null; // the band shown in the readout
+
+    const group = element('sliders');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Bands');
+
+    // Ticks in the gaps: full, half and no boost or cut; the one at 0 is longer.
+    const marks = [0, 0.25, 0.5, 0.75, 1].map((at) => SLIDER_TOP + 9 + at * SLIDER_TRAVEL);
+    const ticks = [];
+    for (let gap = 1; gap < bands.length; gap++) {
+      for (const [i, y] of marks.entries()) {
+        const half = i === 2 ? 4.5 : 3;
+        ticks.push(`<line class="slider-tick" x1="${gap * width - half}" x2="${gap * width + half}" y1="${y}" y2="${y}"/>`);
+      }
+    }
+    zone.innerHTML = `<svg class="slider-ticks" width="${zone.style.getPropertyValue('--w')}" height="160" aria-hidden="true">${ticks.join('')}</svg>`;
+
+    const sliders = bands.map(({ id, label }, i) => {
+      const slider = createSlider(store, id, { scale, typeValue: startTyping });
+      slider.style.left = `${i * width}px`;
+      slider.addEventListener('focus', () => { focusBand(i, false); show(i); });
+      slider.addEventListener('blur', () => show(null));
+      const name = element('slider-label', label);
+      name.style.left = `${i * width}px`;
+      name.setAttribute('aria-hidden', 'true');
+      zone.append(name);
+      return slider;
+    });
+    sliders[focused].tabIndex = 0;
+    group.append(...sliders);
+    zone.append(group);
+
+    function focusBand(i, move = true) {
+      sliders[focused].tabIndex = -1;
+      focused = i;
+      sliders[i].tabIndex = 0;
+      if (move) sliders[i].focus();
+    }
+
+    group.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (!move) return;
+      event.preventDefault();
+      const next = focused + move;
+      if (next >= 0 && next < bands.length) focusBand(next); // stops at the ends
+    });
+
+    // The readout: "1.6 kHz  +3.5 dB" while a band is dragged or focused.
+    const readout = element('bank-readout');
+    const bandName = document.createElement('span');
+    const value = document.createElement('span');
+    value.className = 'bank-value';
+    readout.append(bandName, value);
+    const input = document.createElement('input');
+    input.className = 'readout-input bank-input';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.hidden = true;
+    readoutZone.append(readout, input);
+
+    function drawReadout() {
+      readout.classList.toggle('shown', active !== null);
+      bandName.textContent = active === null ? '' : bands[active].name;
+      value.textContent = active === null ? '' : Core.formatBand(store.get(bands[active].id), scale());
+    }
+    for (const { id } of bands) keepDrawn(store, id, drawReadout);
+    keepDrawn(store, 'range', drawReadout);
+
+    function show(i) {
+      if (typing) return;
+      active = i;
+      pending.add(drawReadout);
+    }
+
+    // Clicking the readout keeps the focus on the band, then opens it for typing.
+    readout.addEventListener('pointerdown', (event) => event.preventDefault());
+    readout.addEventListener('click', () => { if (active !== null) startTyping(); });
+
+    let typing = false;
+    function startTyping() {
+      typing = true;
+      const { id, name } = bands[active ?? focused];
+      input.setAttribute('aria-label', `${name} value in decibels`);
+      input.value = Core.formatBand(store.get(id), scale());
+      // Over the value it replaces. Measured once, when typing starts.
+      input.style.left = `${readout.offsetLeft + value.offsetLeft + value.offsetWidth / 2}px`;
+      input.hidden = false;
+      value.hidden = true;
+      input.focus();
+      input.select();
+    }
+
+    function stopTyping(apply) {
+      if (!typing) return;
+      typing = false;
+      const { id } = bands[focused];
+      const next = apply ? Core.parseBand(Core.PARAMS[id], input.value, scale()) : null;
+      if (next !== null) store.set(id, next);
+      input.hidden = true;
+      value.hidden = false;
+    }
+
+    input.addEventListener('blur', () => {
+      stopTyping(true);
+      show(null);
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.repeat || event.isComposing) return;
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      event.preventDefault();
+      stopTyping(event.key === 'Enter');
+      sliders[focused].focus({ preventScroll: true });
+    });
+  }
+
   // ---- Radio groups: the mode lever and the sample keys -------------------
 
   // Adds the roles, clicks and arrow keys. Only the selected item is a tab stop.
@@ -2577,22 +3007,25 @@ const Sound = (() => {
   function createModeSwitch(zone, store, id) {
     const param = Core.PARAMS[id];
 
+    const rows = param.options.length;
+    const height = rows * MODE_ROW_HEIGHT;
     const group = element('mode');
+    group.style.top = `${80 - height / 2}px`; // centred on the knobs
     group.innerHTML = `
-      <svg width="16" height="60" aria-hidden="true">
-        <rect class="switch-slot" x="5" y="4.5" width="6" height="51" rx="3"/>
+      <svg width="16" height="${height}" aria-hidden="true">
+        <rect class="switch-slot" x="5" y="4.5" width="6" height="${height - 9}" rx="3"/>
         <g class="switch-lever">
           <rect x="0.5" y="4" width="15" height="12" rx="2.5" fill="url(#lever-steel)" stroke="#000"/>
           <path class="switch-grip" d="M3 8.5H13M3 11.5H13"/>
         </g>
       </svg>`;
     const lever = group.querySelector('.switch-lever');
-    const rows = param.options.map((option) => element('mode-row', option.label));
-    group.append(...rows);
+    const items = param.options.map((option) => element('mode-row', option.label));
+    group.append(...items);
     zone.append(element('label', param.label), group);
 
     // A lever stops at its ends, so the arrow keys do not wrap around.
-    connectRadios(store, id, param, group, rows, { wrap: false });
+    connectRadios(store, id, param, group, items, { wrap: false });
     keepDrawn(store, id, () => {
       const index = param.options.findIndex((option) => option.value === store.get(id));
       lever.style.transform = `translateY(${index * MODE_ROW_HEIGHT}px)`;
@@ -2867,7 +3300,7 @@ const Sound = (() => {
   // and the knob skips them. Every built effect that is on plays, on every page. `linear`
   // effects only scale and add the sound, so samples can share a copy (Core.planRoutes).
   const EFFECTS = [
-    { id: 'eq', label: 'EQ', name: 'Graphic equalizer', page: null, angle: -150, linear: true },
+    { id: 'eq', label: 'EQ', name: 'EQ', page: 'graphic-eq.html', angle: -150, sound: Sound.createEqAudio, linear: true },
     { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90, sound: Sound.createDriveAudio, linear: false },
     { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30, linear: false },
     { id: 'delay', label: 'DELAY', name: 'Digital delay', page: null, angle: 30, linear: true },
@@ -3035,6 +3468,8 @@ const Sound = (() => {
   for (const zone of document.querySelectorAll('[data-knob]')) {
     createKnob(zone, store, zone.dataset.knob);
   }
+  const bandZone = document.querySelector('[data-bands]');
+  if (bandZone) createSliderBank(bandZone, store, document.querySelector('[data-power]'));
 
   const meterZone = document.querySelector('[data-meters]');
   const meterLeft = createMeter(meterZone, 'L', 4);

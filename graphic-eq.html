@@ -1,0 +1,3549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Open Graph / LinkedIn Social Preview -->
+<meta property="og:title" content="AMBER ECHO — Audio Effects Rack Panel" />
+<meta property="og:description" content="An interactive hardware-inspired audio effects rack interface featuring taper-accurate controls, vintage lamp warm-up, and dual-channel delay." />
+<meta property="og:image" content="https://audio-effects-rack.vercel.app/preview.png" />
+<meta property="og:image:width" content="2560" />
+<meta property="og:image:height" content="1280" />
+<meta property="og:url" content="https://audio-effects-rack.vercel.app/" />
+<meta property="og:type" content="website" />
+
+<!-- Twitter / X Card Fallback -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="AMBER ECHO — Audio Effects Rack Panel" />
+<meta name="twitter:description" content="An interactive hardware-inspired audio effects rack interface featuring taper-accurate controls, vintage lamp warm-up, and dual-channel delay." />
+<meta name="twitter:image" content="https://audio-effects-rack.vercel.app/preview.png" />
+
+<title>Slide Rule</title>
+<style>
+/* ---- Tokens ---- */
+:root {
+  color-scheme: dark; /* dark scrollbars */
+  --room: #0D0A08;
+  --panel-hi: #33271E;
+  --panel-lo: #1C1510;
+  --ear: #15100C;
+  --ink: #E8DCC0;
+  --ink-dim: #B5A78A;
+  --knob-hi: #4A3D33;
+  --knob-lo: #120D0A;
+  --steel: #8C857A;
+  --amber: #FFB347;
+  --amber-deep: #C96F1A;
+  --amber-off: #4A2C12;
+  --meter-ink: #24140A;
+  --meter-red: #9E2A16;
+  --lettering: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+
+/* ---- Page and scaling ---- */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  background: var(--room);
+}
+
+/* Takes up the scaled size, so the page scrolls correctly around the transformed rack. */
+.stage {
+  flex: none;
+  margin: auto;
+  width: calc(1000px * var(--scale, 1));
+  height: calc(354px * var(--scale, 1));
+}
+
+/* Two units, 4 px apart: the effect (160 px) and the sample player (190 px). */
+.rack {
+  width: 1000px;
+  height: 354px;
+  transform: scale(var(--scale, 1));
+  transform-origin: 0 0;
+}
+
+/* ---- Panel ---- */
+.panel {
+  position: relative;
+  width: 1000px;
+  height: 160px;
+  background: var(--ear);
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.14), inset 0 0 0 1px rgb(232 220 192 / 0.05);
+  color: var(--ink);
+  font: 600 10px/1 var(--lettering);
+  letter-spacing: 0.08em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.faceplate {
+  position: absolute;
+  inset: 0 40px;
+  background:
+    linear-gradient(100deg, transparent 12%, rgb(232 220 192 / 0.05) 30%, transparent 48%,
+      transparent 60%, rgb(232 220 192 / 0.03) 74%, transparent 88%),
+    linear-gradient(var(--panel-hi), var(--panel-lo));
+  box-shadow:
+    inset 0 1px rgb(232 220 192 / 0.16),
+    inset 0 -1px rgb(0 0 0 / 0.6),
+    0 0 6px rgb(0 0 0 / 0.7);
+}
+
+/* Brushed grain: fine, short strokes. Long or coarse ones look like wood. */
+.faceplate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.04;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='920' height='160'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 1.7' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 3 0 0 0 -1.1'/%3E%3C/filter%3E%3Crect width='920' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+.screw {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--turn), transparent 44%, #1a1714 44% 56%, transparent 56%),
+    radial-gradient(circle at 50% 20%, #b3aca0, var(--steel) 45%, #4d4841);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 0 2px rgb(0 0 0 / 0.35);
+}
+.screw.right { left: 972px; }
+
+/* ---- Zones. Children are placed by their vertical center. ---- */
+.zone {
+  position: absolute;
+  top: 0;
+  left: calc(var(--x) * 1px);
+  width: calc(var(--w) * 1px);
+  height: 160px;
+}
+
+.label,
+.readout {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform: translateY(-50%);
+  text-align: center;
+  text-indent: 0.08em; /* balances the trailing letter-spacing */
+  white-space: nowrap;
+}
+.label { top: 28px; }
+.readout {
+  top: 132px;
+  height: 18px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.brand, .subtitle {
+  position: absolute;
+  left: 14px;
+  margin: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.brand { top: 42px; font-size: 15px; font-weight: 600; }
+.subtitle { top: 58px; font-size: 9px; color: var(--ink-dim); }
+
+/* ---- Knob. The light stays still: only the fluted edge and pointer rotate. ---- */
+.knob {
+  position: absolute;
+  left: 50%;
+  top: 80px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.knob svg {
+  position: absolute;
+  z-index: -1; /* keeps the drop shadow off the focus ring */
+  overflow: visible;
+  pointer-events: none;
+}
+.knob:focus { outline: none; }
+.knob:focus-visible,
+.readout-input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.knob-tick { stroke: var(--ink); stroke-width: 1.2; }
+.knob-flutes { fill: var(--knob-lo); stroke: #000; stroke-width: 0.5; }
+.knob-grooves { stroke: #000; stroke-opacity: 0.7; stroke-width: 1.1; fill: none; }
+.knob-pointer { fill: var(--ink); }
+.stop-hi { stop-color: var(--knob-hi); }
+.stop-lo { stop-color: var(--knob-lo); }
+.stop-ink { stop-color: var(--ink); }
+
+/* An invisible copy of the default value is centered under the knob and fixes the right
+   edge. Longer values extend to the left, so the unit never moves. */
+.readout-value {
+  display: inline-block;
+  position: relative;
+  text-indent: 0;
+  cursor: text;
+}
+.readout-value::before {
+  content: attr(data-default);
+  visibility: hidden;
+}
+.readout-value span { position: absolute; top: 0; right: 0; }
+.readout-value::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 calc(var(--extra) * -1 * (1ch + 0.03em)); /* as wide as the widest value */
+  height: 1px;
+}
+.readout:hover .readout-value::after,
+.knob:focus ~ .readout .readout-value::after { background: var(--ink-dim); }
+
+.readout-input {
+  position: absolute;
+  left: 50%;
+  top: 132px;
+  width: 54px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: none;
+  color: var(--ink);
+  caret-color: var(--ink);
+  font: 600 11px/18px var(--lettering);
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.readout-input::selection { background: var(--ink); color: var(--panel-lo); }
+[hidden] { display: none; }
+
+/* ---- Sliders: Bakelite caps in recessed slots, lit by nothing ---- */
+.slider-ticks { position: absolute; left: 0; top: 0; pointer-events: none; }
+.slider-tick { stroke: var(--ink); stroke-opacity: 0.45; stroke-width: 1; }
+.slider {
+  position: absolute;
+  top: 25px;
+  width: 30px;
+  height: 106px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.slider-slot {
+  position: absolute;
+  left: 13.5px;
+  top: 3px;
+  width: 3px;
+  height: 100px;
+  border-radius: 1.5px;
+  background: #000;
+  box-shadow: inset 0 1px 1px #000, 0 1px 0 rgb(232 220 192 / 0.12);
+}
+.slider-cap {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  width: 20px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(var(--knob-hi), #261c15 55%, var(--knob-lo));
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.3), 0 2px 2px rgb(0 0 0 / 0.75);
+}
+.slider-cap::after { /* the cream line across */
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 4.5px;
+  height: 1px;
+  background: var(--ink);
+}
+.slider:focus { outline: none; }
+.slider:focus-visible .slider-cap { outline: 2px solid var(--ink); outline-offset: 2px; }
+.slider-label {
+  position: absolute;
+  top: 142px;
+  width: 30px;
+  transform: translateY(-50%);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-indent: 0.04em;
+}
+.bank-readout {
+  position: absolute;
+  left: 14px;
+  top: 82px;
+  height: 18px;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bank-value { cursor: text; border-bottom: 1px solid transparent; }
+.bank-readout.shown .bank-value { border-bottom-color: var(--ink-dim); }
+.bank-input { top: 82px; }
+
+/* ---- Switches: a steel lever in a dark slot ---- */
+.switch-slot { fill: #000; fill-opacity: 0.75; stroke: var(--ink); stroke-opacity: 0.14; }
+.switch-lever { transition: transform 80ms ease-out; }
+.switch-grip { stroke: #000; stroke-opacity: 0.45; }
+.stop-steel { stop-color: var(--steel); }
+
+.mode svg,
+.power svg {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.mode { position: absolute; top: 50px; left: 4px; width: 53px; }
+.mode-row {
+  position: relative;
+  height: 20px;
+  padding-left: 19px;
+  border-radius: 2px;
+  color: var(--ink-dim);
+  font-size: 9px;
+  line-height: 20px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.mode-row[aria-checked="true"] { color: var(--ink); }
+
+.power {
+  position: absolute;
+  left: 11px;
+  top: 108px;
+  width: 92px;
+  height: 24px;
+  transform: translateY(-50%);
+  padding: 0 0 0 39px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mode-row:focus,
+.power:focus { outline: none; }
+.mode-row:focus-visible,
+.power:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- Light: filament bulbs warm up slowly and fade out faster ---- */
+.panel { --fade: 400ms; }
+.panel.lit { --fade: 1.2s; }
+
+/* ---- Lamps: the lit layer fades over the unlit one ---- */
+.lamp {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--amber-off);
+  box-shadow: 0 0 0 1.5px #000, 0 1px 0 1.5px rgb(232 220 192 / 0.16);
+}
+.lamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #ffe3b3, var(--amber) 45%, var(--amber-deep));
+  box-shadow: 0 0 7px 1px rgb(255 179 71 / 0.55);
+  opacity: 0;
+  transition: opacity var(--fade) ease-out;
+}
+.power .lamp { right: 6px; top: 7px; }
+.panel.lit .power .lamp::after { opacity: 1; }
+
+/* ---- Meters ---- */
+[data-meters] { isolation: isolate; } /* keeps each spill behind both meters */
+.meter {
+  position: absolute;
+  top: 30px;
+  width: 112px;
+  height: 100px;
+  border-radius: 5px;
+  background: linear-gradient(#090604, #1a120c);
+  box-shadow: 0 1px 0 rgb(232 220 192 / 0.2), 0 0 0 1px #000;
+  color: var(--ink-dim);
+  transition: color var(--fade) ease-out;
+}
+.panel.lit .meter { color: var(--meter-ink); }
+
+/* Light spilling onto the faceplate. */
+.meter::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  box-shadow: 0 2px 36px 2px rgb(255 160 60 / 0.1);
+  opacity: 0;
+  transition: opacity var(--fade) ease-out;
+}
+.panel.lit .meter::before { opacity: 1; }
+
+.meter-window {
+  position: absolute;
+  inset: 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--amber-off);
+}
+/* Drawn in the meter's own 112 x 100 coordinates. */
+.meter-window svg {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+}
+.meter-light { opacity: 0; transition: opacity var(--fade) ease-out; }
+.panel.lit .meter-light { opacity: 1; }
+.stop-amber { stop-color: var(--amber); }
+.stop-amber-deep { stop-color: var(--amber-deep); }
+
+.meter-scale { fill: none; stroke: currentColor; stroke-width: 1; }
+.meter-over {
+  fill: none;
+  stroke: var(--ink-dim);
+  transition: stroke var(--fade) ease-out;
+}
+.panel.lit .meter-over { stroke: var(--meter-red); }
+.meter text {
+  fill: currentColor;
+  font-size: 8.5px;
+  letter-spacing: 0;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Its own layer, so moving it never repaints the glow. The pivot is at (56, 88).
+   The line is drawn inside a wider box because Safari rounds thin boxes up to 2 px. */
+.meter-window .meter-needle {
+  left: 50px;
+  top: 26px;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+/* Recess shadow and a faint reflection, over everything behind the glass. */
+.meter-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(172deg, rgb(255 245 225 / 0.1), rgb(255 245 225 / 0.04) 30%, transparent 30.5%);
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.5), inset 0 0 3px rgb(0 0 0 / 0.6);
+}
+
+.meter .lamp {
+  left: 92px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  background: #2b170a;
+  box-shadow: 0 0 0 1.2px #140a04;
+}
+.meter .lamp::after {
+  background: radial-gradient(#fff6e0 30%, #ffe0a0);
+  box-shadow: 0 0 0 1.2px #140a04, 0 0 9px 4px rgb(255 238 200 / 0.8);
+  transition-duration: 60ms;
+}
+.meter .lamp.on::after { opacity: 1; }
+
+/* ---- Sample player ---- */
+.player { height: 190px; margin-top: 4px; }
+.player .brand { left: 54px; top: 36px; font-size: 10px; }
+.sample-count {
+  position: absolute;
+  left: 54px;
+  top: 60px;
+  transform: translateY(-50%);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+  transition: color 150ms ease-out;
+}
+.sample-count.refused { color: var(--ink); }
+
+/* Three rows of eight square keys, by family: rhythm, bass and guitar, keys and textures. */
+.sample-keys {
+  position: absolute;
+  left: 150px;
+  top: 18px;
+  display: grid;
+  grid-template-columns: repeat(8, 47px);
+  gap: 6px;
+}
+
+/* Keys travel like those on a tape deck: the cap drops into its slot and stays down. */
+.key {
+  position: relative;
+  width: 100px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #060403;
+  box-shadow: 0 1px 0 rgb(232 220 192 / 0.16);
+  color: var(--ink-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.key-cap {
+  position: absolute;
+  inset: 1px 1px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 2px;
+  background: linear-gradient(var(--knob-hi), #261c15 55%, var(--knob-lo));
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.3), 0 3px 0 #1b130e, 0 4px 3px rgb(0 0 0 / 0.8);
+  transition: transform 60ms ease-out;
+}
+.key[aria-checked="true"],
+.key[aria-pressed="true"],
+.key:active:not(:has(.key-route:active)) { color: var(--ink); }
+.key[aria-checked="true"] .key-cap,
+.key[aria-pressed="true"] .key-cap,
+.key:active:not(:has(.key-route:active)) .key-cap {
+  transform: translateY(3px);
+  background: linear-gradient(#1d1510, #2a2019);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.8), inset 0 -1px rgb(232 220 192 / 0.1);
+}
+.key:focus { outline: none; }
+.key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.key .key-cap { flex-direction: column; gap: 0; }
+.key-cap .lamp { margin-top: 5px; }
+.key-line { line-height: 1.2; }
+.key-line.tight { letter-spacing: -0.02em; }
+.sample-key { width: 47px; height: 47px; }
+.sample-key .key-cap { font-size: 8px; letter-spacing: 0.04em; text-align: center; }
+/* Waiting for its recording: flat and dim, and it does not move. */
+.sample-key[aria-disabled="true"] { color: rgb(181 167 138 / 0.4); cursor: default; }
+.sample-key[aria-disabled="true"] .key-cap {
+  transform: none;
+  background: linear-gradient(#2a2019, #1c1510);
+  box-shadow: inset 0 1px rgb(232 220 192 / 0.1), 0 3px 0 #1b130e;
+}
+.transport { position: absolute; left: 796px; width: 160px; height: 47px; }
+.transport .key-cap { flex-direction: row; gap: 9px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.key .lamp { position: relative; width: 8px; height: 8px; }
+.key .lamp::after { transition-duration: 120ms; }
+.key[aria-pressed="true"] .lamp::after { opacity: 1; }
+/* The corner lamp: lit when the sample goes through this page's effect. It travels with the
+   cap, and pressing it leaves the key where it is. */
+.key-route {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+}
+.key .key-route .lamp { position: absolute; left: 7px; top: 4px; margin: 0; width: 6px; height: 6px; }
+.sample-key .key-route .lamp::after { opacity: 0; }
+.sample-key[data-routed="true"] .key-route .lamp::after { opacity: 1; }
+.sample-key[aria-disabled="true"] .key-route { cursor: default; }
+.sample-key[aria-disabled="true"] .key-route .lamp { opacity: 0.4; }
+
+/* ---- Effect selector: a pointer knob that turns to the name of the current effect ---- */
+.selector {
+  position: absolute;
+  left: 572px;
+  top: 0;
+  width: 214px;
+  height: 190px;
+}
+.selector svg {
+  position: absolute;
+  left: 65px;
+  top: 53px;
+  overflow: visible;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.selector-pointer { transition: transform 120ms ease-out; }
+.selector-head { fill: url(#knob-cap); stroke: url(#knob-rim); }
+.selector-line { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.selector a {
+  position: absolute;
+  padding: 7px 5px;
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+  color: var(--ink-dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.selector a[aria-checked="true"] { color: var(--ink); }
+.selector a:focus { outline: none; }
+.selector a:focus-visible { outline: 2px solid var(--ink); outline-offset: -1px; }
+/* Where an effect still to come will go. */
+.selector-dot {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--ink-dim);
+}
+/* On/off lamps: an 8 px lamp in an 18 px click area. They light like POWER. */
+.selector-lamp {
+  --fade: 400ms;
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.selector-lamp[aria-checked="true"] { --fade: 1.2s; }
+.selector-lamp .lamp { left: 5px; top: 5px; width: 8px; height: 8px; }
+.selector-lamp[aria-checked="true"] .lamp::after { opacity: 1; }
+.selector-lamp:focus { outline: none; }
+.selector-lamp:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
+
+/* ---- Reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel.lit { --fade: 0s; }
+  .switch-lever,
+  .key-cap,
+  .selector-pointer,
+  .selector-lamp .lamp::after,
+  .key .lamp::after,
+  .meter .lamp::after { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Shading shared by the knobs, switches and meters. -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="knob-shadow">
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="knob-skirt-light" x2="0" y2="1">
+      <stop offset="0" class="stop-ink" stop-opacity="0.34"/>
+      <stop offset="0.35" class="stop-ink" stop-opacity="0.07"/>
+      <stop offset="0.65" stop-color="#000" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="knob-cap" x2="0" y2="1">
+      <stop offset="0" class="stop-hi"/>
+      <stop offset="1" class="stop-lo"/>
+    </linearGradient>
+    <!-- The bulb sits low behind each meter face. -->
+    <radialGradient id="meter-bulb" gradientUnits="userSpaceOnUse" cx="56" cy="84" r="100">
+      <stop offset="0" stop-color="#ffdb9c"/>
+      <stop offset="0.5" class="stop-amber"/>
+      <stop offset="1" class="stop-amber-deep"/>
+    </radialGradient>
+    <linearGradient id="lever-steel" x2="0" y2="1">
+      <stop offset="0" stop-color="#c4bdb0"/>
+      <stop offset="0.4" class="stop-steel"/>
+      <stop offset="1" stop-color="#4d4841"/>
+    </linearGradient>
+    <linearGradient id="knob-rim" x2="0" y2="1">
+      <stop offset="0" class="stop-ink" stop-opacity="0.5"/>
+      <stop offset="0.4" class="stop-ink" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="stage">
+  <main class="rack">
+  <section class="panel" data-effect="eq" aria-label="Slide Rule">
+    <div class="faceplate"></div>
+    <div class="screw" style="top: 30px; --turn: 52deg"></div>
+    <div class="screw" style="top: 130px; --turn: 137deg"></div>
+    <div class="screw right" style="top: 30px; --turn: 9deg"></div>
+    <div class="screw right" style="top: 130px; --turn: 74deg"></div>
+
+    <div class="zone" data-power style="--x: 40; --w: 110">
+      <h1 class="brand">SLIDE RULE</h1>
+      <p class="subtitle">GRAPHIC EQUALIZER</p>
+    </div>
+
+    <div class="zone" data-bands style="--x: 150; --w: 450"></div>
+    <div class="zone" data-mode style="--x: 600; --w: 60"></div>
+    <div class="zone" data-knob="output" style="--x: 660; --w: 60; --d: 40"></div>
+
+    <div class="zone" data-meters style="--x: 720; --w: 240" aria-hidden="true"></div>
+  </section>
+
+  <section class="panel player" aria-label="Sample player">
+    <div class="faceplate"></div>
+    <div class="screw" style="top: 30px; --turn: 64deg"></div>
+    <div class="screw" style="top: 160px; --turn: 150deg"></div>
+    <div class="screw right" style="top: 30px; --turn: 8deg"></div>
+    <div class="screw right" style="top: 160px; --turn: 97deg"></div>
+    <h2 class="brand">SAMPLE PLAYER</h2>
+  </section>
+  </main>
+</div>
+
+<script id="core">
+// Parameters, scaling, state, meter levels and clips. Nothing here touches the page,
+// so tests/graphic-eq.test.mjs can run this block directly.
+const Core = (() => {
+  'use strict';
+
+  const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+
+  // Every step is a multiple of 0.1, so one decimal removes floating-point residue.
+  // Adding 0 turns -0 into 0.
+  const tidy = (x) => Number(x.toFixed(1)) + 0;
+
+  // ---- Parameters ---------------------------------------------------------
+
+  const range = (from, to, step) =>
+    Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+  const decibels = (label) => ({
+    type: 'knob', label, min: -24, max: 12, default: 0, step: 0.5, fineStep: 0.1,
+    taper: 'linear', unit: 'dB', spokenUnit: 'decibels',
+    ticks: range(-24, 12, 6), majorTick: 0,
+  });
+
+  const percent = (label, defaultValue, max = 100) => ({
+    type: 'knob', label, min: 0, max, default: defaultValue, step: 1, fineStep: 0.1,
+    taper: 'linear', unit: '%', spokenUnit: 'percent',
+    dialMax: 100, ticks: range(0, 100, 10), majorTick: null,
+  });
+
+  // The graphic EQ's 15 bands, two-thirds of an octave apart (graphic EQ spec section 2).
+  const EQ_BANDS = [
+    [25, '25'], [40, '40'], [63, '63'], [100, '100'], [160, '160'], [250, '250'], [400, '400'],
+    [630, '630'], [1000, '1K'], [1600, '1.6K'], [2500, '2.5K'], [4000, '4K'], [6300, '6.3K'],
+    [10000, '10K'], [16000, '16K'],
+  ].map(([hz, label]) => {
+    const kilo = hz >= 1000;
+    const number = kilo ? hz / 1000 : hz;
+    return {
+      id: `b${label.includes('.') ? label.replace('.', 'k').slice(0, -1) : label.toLowerCase()}`, // b1k6
+      hz, label,
+      name: `${number} ${kilo ? 'kHz' : 'Hz'}`,
+      spoken: `${number} ${kilo ? 'kilohertz' : 'hertz'}`,
+    };
+  });
+
+  // A band stores its slider's position, written as its boost at ±12 dB (see bandScale).
+  const band = ({ label, spoken }) => ({
+    type: 'knob', label, min: -12, max: 12, default: 0, step: 0.5, fineStep: 0.1,
+    taper: 'linear', unit: 'dB', spokenUnit: 'decibels', band: spoken,
+  });
+
+  // Every effect's settings, by effect ID. Each page shows one of them as PARAMS; the others
+  // are still needed, because every effect that is on plays on every page.
+  const EFFECT_PARAMS = {
+    echo: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      input: decibels('IN'),
+      time: {
+        type: 'knob', label: 'TIME', min: 50, max: 1000, default: 350, step: 5, fineStep: 1,
+        taper: 'log', unit: 'ms', spokenUnit: 'milliseconds',
+        ticks: [50, 100, 200, 500, 1000], majorTick: null,
+      },
+      mode: {
+        type: 'choice', label: 'MODE', default: 'stereo',
+        options: [
+          { value: 'stereo', label: 'STEREO', name: 'Stereo' },
+          { value: 'pingpong', label: 'PING', name: 'Ping-Pong' },
+          { value: 'wide', label: 'WIDE', name: 'Wide' },
+        ],
+      },
+      feedback: percent('FEEDBACK', 35, 95),
+      age: percent('TAPE AGE', 30),
+      tone: percent('TONE', 50),
+      mix: percent('MIX', 35),
+      output: decibels('OUT'),
+    },
+    drive: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      drive: percent('DRIVE', 40),
+      voice: {
+        type: 'choice', label: 'VOICE', default: 'warm',
+        options: [
+          { value: 'warm', label: 'WARM', name: 'Warm' },
+          { value: 'crunch', label: 'CRUNCH', name: 'Crunch' },
+          { value: 'fuzz', label: 'FUZZ', name: 'Fuzz' },
+        ],
+      },
+      bias: percent('BIAS', 25),
+      lowcut: {
+        type: 'knob', label: 'LOW CUT', min: 20, max: 500, default: 80, step: 5, fineStep: 1,
+        taper: 'log', unit: 'Hz', spokenUnit: 'hertz',
+        ticks: [20, 50, 100, 200, 500], majorTick: null,
+      },
+      tone: percent('TONE', 60),
+      mix: percent('MIX', 100),
+      output: decibels('OUT'),
+    },
+    spring: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      dwell: percent('DWELL', 50),
+      decay: {
+        type: 'knob', label: 'DECAY', min: 0.5, max: 5, default: 2, step: 0.1, fineStep: 0.1,
+        taper: 'log', unit: 's', spokenUnit: 'seconds',
+        ticks: [0.5, 1, 2, 5], majorTick: null,
+      },
+      tank: {
+        type: 'choice', label: 'TANK', default: 'medium',
+        options: [
+          { value: 'short', label: 'SHORT', name: 'Short' },
+          { value: 'medium', label: 'MEDIUM', name: 'Medium' },
+          { value: 'long', label: 'LONG', name: 'Long' },
+        ],
+      },
+      drip: percent('DRIP', 50),
+      tone: percent('TONE', 50),
+      mix: percent('MIX', 35),
+      output: decibels('OUT'),
+    },
+    eq: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      ...Object.fromEntries(EQ_BANDS.map((b) => [b.id, band(b)])),
+      range: {
+        type: 'choice', label: 'RANGE', default: 12,
+        options: [
+          { value: 12, label: '±12', name: '12 decibels' },
+          { value: 6, label: '±6', name: '6 decibels' },
+        ],
+      },
+      output: decibels('OUT'),
+    },
+  };
+
+  // ---- Scaling and formatting (knob parameters) ---------------------------
+
+  function fromPosition(param, position) {
+    const p = clamp(position, 0, 1);
+    return param.taper === 'log'
+      ? param.min * (param.max / param.min) ** p
+      : param.min + p * (param.max - param.min);
+  }
+
+  function toPosition(param, value) {
+    const v = clamp(value, param.min, param.max);
+    return param.taper === 'log'
+      ? Math.log(v / param.min) / Math.log(param.max / param.min)
+      : (v - param.min) / (param.max - param.min);
+  }
+
+  // Where a value sits on the printed dial, 0-1. FEEDBACK shares the 0-100% dial of the
+  // other percent knobs, so it stops at 95%, just short of the last tick.
+  const dialPosition = (param, value) =>
+    toPosition({ ...param, max: param.dialMax ?? param.max }, value);
+
+  // Rounds to a multiple of the step. Used for drags and typed values.
+  function quantize(param, value, fine = false) {
+    const step = fine ? param.fineStep : param.step;
+    return clamp(tidy(Math.round(value / step) * step), param.min, param.max);
+  }
+
+  // Adds whole steps without snapping to a multiple first. Used for wheel and keys.
+  function stepBy(param, value, count, fine = false) {
+    const step = fine ? param.fineStep : param.step;
+    return clamp(tidy(value + count * step), param.min, param.max);
+  }
+
+  function format(param, value) {
+    const v = tidy(value);
+    if (param.unit === 'dB') return `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1)} dB`;
+    if (param.unit === '%') return `${v}%`;
+    if (param.unit === 's') return `${v.toFixed(1)} s`;
+    return `${Math.round(v)} ${param.unit}`;
+  }
+
+  const speak = (param, value) => `${tidy(value)} ${param.spokenUnit}`;
+
+  // Returns a usable value, or null if the text is not a number in this unit.
+  function parse(param, text) {
+    const match = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-z%]*)$/i.exec(
+      text.trim().replace('\u2212', '-'));
+    if (!match) return null;
+    if (match[2] && match[2].toLowerCase() !== param.unit.toLowerCase()) return null;
+    return quantize(param, Number(match[1]), true);
+  }
+
+  // ---- EQ bands (graphic EQ spec section 2) --------------------------------
+
+  // A band's slider position times this is its boost in decibels, so switching RANGE keeps
+  // every slider where it is. Steps, readouts and typed values are in actual decibels.
+  const bandScale = (rangeDb) => rangeDb / 12;
+
+  const bandStep = (param, scale) => ({ ...param, step: param.step / scale, fineStep: param.fineStep / scale });
+
+  // Rounds a slider position so that its boost is a whole step, at the current range.
+  const quantizeBand = (param, position, scale, fine = false) =>
+    quantize(bandStep(param, scale), position, fine);
+
+  const stepBand = (param, position, scale, count, fine = false) =>
+    stepBy(bandStep(param, scale), position, count, fine);
+
+  // One decimal, or two when the range halves a fine step, such as "+1.25 dB".
+  function formatBand(position, scale) {
+    const boost = Number((position * scale).toFixed(2)) + 0;
+    const text = Math.abs(boost * 10 - Math.round(boost * 10)) < 1e-6
+      ? Math.abs(boost).toFixed(1) : Math.abs(boost).toFixed(2);
+    return `${boost < 0 ? '-' : '+'}${text} dB`;
+  }
+
+  function speakBand(position, scale) {
+    const boost = Number((position * scale).toFixed(2)) + 0;
+    if (boost === 0) return '0 decibels';
+    return `${boost < 0 ? 'minus' : 'plus'} ${Math.abs(boost)} decibels`;
+  }
+
+  // Typed decibels to a slider position, or null if the text is not a number in decibels.
+  function parseBand(param, text, scale) {
+    const boost = parse({ ...param, min: -12 * scale, max: 12 * scale }, text);
+    return boost === null ? null : clamp(Number((boost / scale).toFixed(2)) + 0, param.min, param.max);
+  }
+
+  // ---- Kept settings ------------------------------------------------------
+
+  // Every value in a store, as plain data that can be saved.
+  function snapshot(params, store) {
+    return Object.fromEntries(Object.keys(params).map((id) => [id, store.get(id)]));
+  }
+
+  // Puts saved values back, as text from `snapshot`. Each value is checked like typed input;
+  // anything missing, unknown or invalid keeps its current value.
+  function restore(params, store, text) {
+    let saved;
+    try {
+      saved = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (!saved || typeof saved !== 'object') return;
+    for (const [id, param] of Object.entries(params)) {
+      if (!Object.hasOwn(saved, id)) continue;
+      const value = saved[id];
+      store.set(id, param.type === 'knob' && Number.isFinite(value) ? quantize(param, value, true) : value);
+    }
+  }
+
+  // ---- Store --------------------------------------------------------------
+
+  // Returns the value to store, or undefined if it is not valid for the parameter.
+  function accept(param, value) {
+    if (param.type === 'knob') {
+      return Number.isFinite(value) ? clamp(value, param.min, param.max) + 0 : undefined;
+    }
+    if (param.type === 'choice') {
+      return param.options.some((o) => o.value === value) ? value : undefined;
+    }
+    return typeof value === 'boolean' ? value : undefined;
+  }
+
+  function createStore(params) {
+    const values = {};
+    for (const id of Object.keys(params)) values[id] = params[id].default;
+    const listeners = new Set();
+
+    return {
+      get: (id) => values[id],
+      set(id, value) {
+        const next = accept(params[id], value);
+        if (next === undefined || next === values[id]) return;
+        values[id] = next;
+        for (const listener of listeners) listener(id, next);
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+  }
+
+  // ---- Meter levels (spec section 6) --------------------------------------
+
+  const gain = (db) => 10 ** (db / 20);
+
+  const FULL_SCALE = 1.4125;    // needle amplitude at +3 VU, where 1 is 0 VU
+  const ZERO_VU = gain(-18);    // a sine wave at this RMS level reads 0 VU
+  const PEAK_LEVEL = gain(-6);  // sample level that lights the peak lamp
+
+  const needleAngle = (amplitude) => -45 + 90 * clamp(amplitude, 0, FULL_SCALE) / FULL_SCALE;
+
+  // Like a real VU meter, the needle follows the average of the rectified signal, scaled
+  // so that a sine wave reads its RMS level.
+  const SINE_AVERAGE_TO_RMS = Math.PI / (2 * Math.SQRT2);
+
+  function createLevelMeter() {
+    let holdLeft = 0; // seconds left on each peak lamp
+    let holdRight = 0;
+    const levels = { left: 0, right: 0, peakLeft: false, peakRight: false }; // reused
+
+    // Reads samples from `start` to the end of both arrays.
+    function advance(left, right, start, sampleRate, reducedMotion = false) {
+      const smoothing = 1 - Math.exp(-1 / ((reducedMotion ? 2 : 0.065) * sampleRate));
+      const scale = SINE_AVERAGE_TO_RMS / ZERO_VU;
+      let highestLeft = 0;
+      let highestRight = 0;
+      for (let i = start; i < left.length; i++) {
+        const a = Math.abs(left[i]);
+        const b = Math.abs(right[i]);
+        levels.left += (a * scale - levels.left) * smoothing;
+        levels.right += (b * scale - levels.right) * smoothing;
+        if (a > highestLeft) highestLeft = a;
+        if (b > highestRight) highestRight = b;
+      }
+      const elapsed = (left.length - start) / sampleRate;
+      const hold = reducedMotion ? 2.5 : 0.5;
+      holdLeft = highestLeft >= PEAK_LEVEL ? hold : Math.max(0, holdLeft - elapsed);
+      holdRight = highestRight >= PEAK_LEVEL ? hold : Math.max(0, holdRight - elapsed);
+      levels.peakLeft = holdLeft > 0;
+      levels.peakRight = holdRight > 0;
+      return levels;
+    }
+
+    // Power off: the needles fall by themselves and the lamps go out at once.
+    function fall(seconds, reducedMotion = false) {
+      const remaining = Math.exp(-seconds / (reducedMotion ? 2 : 0.065));
+      levels.left *= remaining;
+      levels.right *= remaining;
+      holdLeft = 0;
+      holdRight = 0;
+      levels.peakLeft = false;
+      levels.peakRight = false;
+      return levels;
+    }
+
+    return { advance, fall };
+  }
+
+  // ---- Delay settings (spec section 9) ------------------------------------
+
+  // Turns the knob positions into the numbers the sound needs. Times are in seconds.
+  function delaySettings(store) {
+    const age = store.get('age') / 100;
+    const blend = store.get('mix') / 100 * Math.PI / 2;
+    const time = store.get('time') / 1000;
+    return {
+      inputGain: gain(store.get('input')),
+      outputGain: gain(store.get('output')),
+      dryGain: Math.cos(blend),
+      echoGain: Math.sin(blend),
+      timeLeft: time,
+      timeRight: store.get('mode') === 'wide' ? time * 1.15 : time,
+      feedback: store.get('feedback') / 100,
+      crossed: store.get('mode') === 'pingpong', // both sides in on the left, then bounce
+      toneHz: 1200 * 15 ** (store.get('tone') / 100),
+      loopHz: 14000 * 0.25 ** age,
+      drive: 1 + 5 * age,
+      wow: 0.003 * age,
+      flutter: 0.0003 * age,
+    };
+  }
+
+  // ---- Drive settings -----------------------------------------------------
+
+  // A straight line that bends into a flat top at 1. Higher sharpness bends later and harder.
+  const bend = (x, sharpness) => x / (1 + Math.abs(x) ** sharpness) ** (1 / sharpness);
+
+  // Every curve leaves quiet sound alone and flattens loud sound.
+  //   trim: how hard this voice is pushed    bias: the offset at 100% BIAS
+  const VOICES = {
+    warm: { trim: 0.5, bias: 1.1, curve: Math.tanh },
+    crunch: { trim: 1.5, bias: 0.8, curve: (x) => Math.tanh(1.6 * bend(x, 3)) / 1.6 }, // two stages
+    fuzz: { trim: 10, bias: 0.9, curve: (x) => bend(x, 8) },
+  };
+
+  const shapeSample = (voice, x) => VOICES[voice].curve(x);
+
+  // How much louder a voice makes a typical note, found by sending fading sine waves
+  // through it. Dividing by this keeps the loudness steady as the drive goes up.
+  function voiceLoudness(voice, driveGain, offset) {
+    const steps = 32;
+    let before = 0;
+    let after = 0;
+    for (let db = -16; db >= -49; db -= 3) {
+      const size = gain(db);
+      let sum = 0;
+      let squares = 0;
+      for (let i = 0; i < steps; i++) {
+        const x = size * Math.sin(2 * Math.PI * (i + 0.5) / steps);
+        const y = shapeSample(voice, x * driveGain * VOICES[voice].trim + offset);
+        before += x * x;
+        sum += y;
+        squares += y * y;
+      }
+      after += squares - sum * sum / steps; // without the constant part
+    }
+    return Math.sqrt(after / before);
+  }
+
+  // Turns the knob positions into the numbers the sound needs.
+  function driveSettings(store) {
+    const driveGain = gain(36 * store.get('drive') / 100);
+    const bias = (store.get('bias') / 100) ** 1.5;
+    const mix = store.get('mix') / 100;
+    const offsets = {};
+    const levels = {};
+    for (const voice of Object.keys(VOICES)) {
+      offsets[voice] = VOICES[voice].bias * bias;
+      levels[voice] = voice === store.get('voice')
+        ? 1 / voiceLoudness(voice, driveGain, offsets[voice]) : 0;
+    }
+    return {
+      driveGain,
+      offsets,
+      levels,
+      lowcutHz: store.get('lowcut'),
+      toneHz: 1200 * 15 ** (store.get('tone') / 100),
+      cleanGain: 1 - mix,
+      drivenGain: mix,
+      outputGain: gain(store.get('output')),
+    };
+  }
+
+  // ---- Reverb settings ----------------------------------------------------
+
+  const REVERB_LEVEL = gain(-8); // makes the reverb alone about as loud as the dry sound
+
+  // Turns the knob positions into the numbers the sound needs.
+  function reverbSettings(store) {
+    const blend = store.get('mix') / 100 * Math.PI / 2;
+    const strike = gain(-12 + 30 * store.get('dwell') / 100);
+    return {
+      strike,
+      ease: REVERB_LEVEL * strike ** -0.6, // hitting harder is louder, but not by as much as it is harder
+      toneHz: 1000 * 8 ** (store.get('tone') / 100),
+      dryGain: Math.cos(blend),
+      wetGain: Math.sin(blend),
+      outputGain: gain(store.get('output')),
+    };
+  }
+
+  // ---- EQ settings (graphic EQ spec section 9) -----------------------------
+
+  const EQ_WIDEST = 0.7;   // Q of a band moved a little: about two octaves
+  const EQ_NARROWEST = 2.1; // Q at a full 12 dB: two-thirds of an octave
+
+  // Each band's boost and width, and the output gain. Like vintage graphic EQs, a band
+  // narrows as it is moved further, so small moves are broad and gentle.
+  function eqSettings(store) {
+    const scale = bandScale(store.get('range'));
+    return {
+      bands: EQ_BANDS.map(({ id, hz }) => {
+        const boost = store.get(id) * scale;
+        return { hz, boost, q: EQ_WIDEST * (EQ_NARROWEST / EQ_WIDEST) ** (Math.abs(boost) / 12) };
+      }),
+      outputGain: gain(store.get('output')),
+    };
+  }
+
+  // ---- Spring sound -------------------------------------------------------
+
+  // spacing: seconds between echoes at low notes. top: the highest note the spring carries.
+  const TANKS = {
+    short: { spacing: 0.033, top: 5200 },
+    medium: { spacing: 0.041, top: 4600 },
+    long: { spacing: 0.056, top: 4000 },
+  };
+  const LONGEST_DECAY = 5; // seconds; shorter ones are made by fading this one faster
+
+  // Turns a spectrum into sound, in place (an inverse fast Fourier transform).
+  function spectrumToSound(re, im) {
+    const size = re.length;
+    for (let i = 1, j = 0; i < size; i++) {
+      let bit = size >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+    for (let half = 1; half < size; half *= 2) {
+      const cos = new Float64Array(half);
+      const sin = new Float64Array(half);
+      for (let k = 0; k < half; k++) {
+        cos[k] = Math.cos(Math.PI * k / half);
+        sin[k] = Math.sin(Math.PI * k / half);
+      }
+      for (let start = 0; start < size; start += half * 2) {
+        for (let k = 0; k < half; k++) {
+          const a = start + k;
+          const b = a + half;
+          const x = re[b] * cos[k] - im[b] * sin[k];
+          const y = re[b] * sin[k] + im[b] * cos[k];
+          re[b] = re[a] - x;
+          im[b] = im[a] - y;
+          re[a] += x;
+          im[a] += y;
+        }
+      }
+    }
+  }
+
+  // Adds one spring, struck once, to a spectrum. Sound runs back and forth along it, and
+  // the closer a note is to the top, the slower it travels, so every echo sweeps upwards.
+  function addSpring(re, im, sampleRate, spacing, top, level) {
+    const size = re.length;
+    for (let k = 1; k < size / 2; k++) {
+      const hz = k * sampleRate / size;
+      const height = hz / top;
+      if (height >= 0.96) break;
+      const travel = spacing / Math.sqrt(1 - height * height);
+      const phase = 2 * Math.PI * spacing * top * Math.asin(height);
+      const kept = 10 ** (-3 * travel / LONGEST_DECAY); // what is left after one echo
+      const fadeIn = Math.min(1, hz / 120);
+      const fadeOut = Math.min(1, (0.96 - height) / 0.25);
+      const x = kept * Math.cos(phase);
+      const y = -kept * Math.sin(phase);
+      // All echoes at once: z + z^2 + z^3 ... = z / (1 - z)
+      const below = (1 - x) * (1 - x) + y * y;
+      re[k] += level * fadeIn * fadeOut * (x * (1 - x) - y * y) / below;
+      im[k] += level * fadeIn * fadeOut * y / below;
+    }
+  }
+
+  // The two ingredients of one side: `boing`, the separate sweeping echoes, and `wash`,
+  // the same notes blurred together.
+  function springIngredients(sampleRate, { spacing, top }, seed) {
+    let size = 1;
+    while (size < LONGEST_DECAY * 1.05 * sampleRate) size *= 2;
+
+    const boing = new Float64Array(size);
+    const unused = new Float64Array(size);
+    addSpring(boing, unused, sampleRate, spacing, top, 1);
+    addSpring(boing, unused, sampleRate, spacing * 1.21, top * 0.94, 0.45); // a second, finer spring
+    spectrumToSound(boing, unused);
+
+    const wash = new Float64Array(size);
+    const noise = createNoise(seed);
+    const smoothing = 1 - Math.exp(-2 * Math.PI * top * 0.45 / sampleRate);
+    let a = 0;
+    let b = 0;
+    for (let i = Math.round(spacing * sampleRate); i < size; i++) {
+      const t = i / sampleRate - spacing;
+      a += (noise() - a) * smoothing;
+      b += (a - b) * smoothing;
+      wash[i] = b * (1 - Math.exp(-t / 0.03)) * 10 ** (-3 * t / LONGEST_DECAY);
+    }
+    return { boing, wash };
+  }
+
+  // Slow to make, so each tank is prepared once and then reshaped by renderSpring.
+  function prepareTank(sampleRate, tank) {
+    const { spacing, top } = TANKS[tank];
+    return {
+      sampleRate,
+      left: springIngredients(sampleRate, { spacing, top }, 11),
+      right: springIngredients(sampleRate, { spacing: spacing * 1.08, top }, 12),
+    };
+  }
+
+  // The sound of the springs struck once: { left, right }. Every result carries the same
+  // energy, so the reverb stays about as loud at any setting.
+  function renderSpring({ sampleRate, left, right }, decay, drip) {
+    const length = Math.round(Math.min(decay * 1.05, LONGEST_DECAY * 1.05) * sampleRate);
+    const faster = 10 ** (-3 * (1 / decay - 1 / LONGEST_DECAY) / sampleRate); // per sample
+    const angle = (0.08 + 0.87 * drip) * Math.PI / 2;
+    const fade = Math.round(0.05 * decay * sampleRate);
+
+    return Object.fromEntries(Object.entries({ left, right }).map(([side, { boing, wash }]) => {
+      let boingEnergy = 0;
+      let washEnergy = 0;
+      let level = 1;
+      for (let i = 0; i < length; i++) {
+        boingEnergy += (boing[i] * level) ** 2;
+        washEnergy += (wash[i] * level) ** 2;
+        level *= faster;
+      }
+      const boingGain = Math.sin(angle) / Math.sqrt(boingEnergy);
+      const washGain = Math.cos(angle) / Math.sqrt(washEnergy);
+      const sound = new Float32Array(length);
+      level = 1;
+      for (let i = 0; i < length; i++) {
+        const end = Math.min(1, (length - i) / fade);
+        sound[i] = (boing[i] * boingGain + wash[i] * washGain) * level * end;
+        level *= faster;
+      }
+      return [side, sound];
+    }));
+  }
+
+  // ---- Limiter ------------------------------------------------------------
+
+  // Unchanged up to 0.7, then bends smoothly and never passes -1 dBFS.
+  function limitSample(x) {
+    const knee = 0.7;
+    const ceiling = gain(-1);
+    const size = Math.abs(x);
+    if (size <= knee) return x;
+    return Math.sign(x) * (knee + (ceiling - knee) * Math.tanh((size - knee) / (ceiling - knee)));
+  }
+
+  // ---- Samples (sample player spec section 9) ------------------------------
+
+  // The 24 sample keys, three rows by family. `generated` sounds are made in code; the others
+  // are recordings that arrive later in samples.js, and stay disabled until then.
+  const PLAYER_SAMPLES = [
+    ['kick-snare', 'KICK +|SNARE', true],
+    ['hats', 'HI-HATS', true],
+    ['shaker', 'SHAKER', true],
+    ['claps', 'CLAPS', true],
+    ['breakbeat', 'BREAKBEAT'],
+    ['brushes', 'BRUSHES'],
+    ['congas', 'CONGAS'],
+    ['tambourine', 'TAMBOURINE'],
+    ['synth-bass', 'SYNTH|BASS', true],
+    ['picked-guitar', 'PICKED|GUITAR', true],
+    ['electric-bass', 'ELECTRIC|BASS'],
+    ['upright-bass', 'UPRIGHT|BASS'],
+    ['clean-chords', 'CLEAN|CHORDS'],
+    ['funk-guitar', 'FUNK|GUITAR'],
+    ['slide-guitar', 'SLIDE|GUITAR'],
+    ['acoustic', 'ACOUSTIC'],
+    ['e-piano', 'E-PIANO', true],
+    ['pad', 'PAD', true],
+    ['piano', 'PIANO'],
+    ['organ', 'ORGAN'],
+    ['strings', 'STRINGS'],
+    ['brass', 'BRASS'],
+    ['vocal', 'VOCAL'],
+    ['tape-hiss', 'TAPE|HISS'],
+  ].map(([id, label, generated = false]) => {
+    const lines = label.split('|');
+    // Spoken as printed, so voice control finds a key by what it says: KICK + SNARE is "Kick + snare".
+    const words = lines.join(' ');
+    const name = words[0] + words.slice(1).toLowerCase();
+    return { id, lines, name, generated };
+  });
+
+  // The sample player is a separate unit, shared by every effect. Each sample is a switch.
+  const PLAYER_PARAMS = {
+    ...Object.fromEntries(PLAYER_SAMPLES.map(({ id, name }) =>
+      [id, { type: 'switch', label: name, default: false }])),
+    playing: { type: 'switch', label: 'PLAY', default: false },
+  };
+
+  const MAX_SAMPLES = 5;
+
+  const samplesDown = (store) => PLAYER_SAMPLES.filter(({ id }) => store.get(id)).map(({ id }) => id);
+
+  // ---- Routes (sample player spec section 9) ------------------------------
+
+  // Which effects each sample goes through: one switch per sample and effect, kept between
+  // pages. Every sample starts dry.
+  const routeId = (sampleId, effectId) => `${sampleId}>${effectId}`;
+  const routeParams = (effectIds) => Object.fromEntries(PLAYER_SAMPLES.flatMap(({ id, name }) =>
+    effectIds.map((effectId) => [routeId(id, effectId),
+      { type: 'switch', label: `${name} through ${effectId}`, default: false }])));
+
+  // Which copies of the effects are needed, and how they connect. `sources` are the samples
+  // playing, each with its route in signal order; `linear` holds the effects that only scale
+  // and add the sound. A linear effect is shared by every sample whose route after it is the
+  // same, so its copy is named by what follows it; any other effect gets a copy per sample.
+  // Returns each copy's effect, and every connection as [from, to], ending at 'out'.
+  function planRoutes(sources, linear) {
+    const copies = {};
+    const edges = new Set();
+    for (const { key, sample, route } of sources) {
+      let next = 'out';
+      for (const effectId of [...route].reverse()) {
+        const copy = linear.includes(effectId) ? `${effectId}>${next}` : `${effectId}@${sample}`;
+        copies[copy] = effectId;
+        edges.add(`${copy}\n${next}`);
+        next = copy;
+      }
+      edges.add(`${key}\n${next}`);
+    }
+    return { copies, edges: [...edges].map((edge) => edge.split('\n')) };
+  }
+
+  // Different sounds add up in power, so n of them together are as loud as one at 1/sqrt(n).
+  const mixGain = (count) => 1 / Math.sqrt(Math.max(1, count));
+
+  // Four bars at 96 BPM in A minor, on a grid of 64 sixteenth notes. Notes that ring past
+  // the end wrap around to the start, so every loop is seamless.
+  const CLIP_SECONDS = 10;
+  const SIXTEENTH = CLIP_SECONDS / 64;
+  const LOUDNESS = -24;      // every sample is set to this loudness (LUFS, roughly)
+  const LOUDEST_PEAK = gain(-6);
+
+  // Chords: [sixteenth, MIDI notes]. Two bars of A minor, F and G, played twice.
+  const CHORDS = [[0, [57, 60, 64, 67]], [16, [53, 57, 60, 64]], [26, [55, 59, 62, 67]],
+    [32, [57, 60, 64, 67]], [48, [53, 57, 60, 64]], [56, [55, 59, 62, 67]]];
+  const chordAt = (at) => CHORDS.findLast(([start]) => start <= at)[1];
+
+  // Repeats a two-bar pattern over four bars, with a different last bar if given.
+  const fourBars = (pattern, lastBar = null) => [
+    ...pattern, ...pattern.filter(([at]) => !lastBar || at < 16).map(([at, ...rest]) => [at + 32, ...rest]),
+    ...(lastBar ?? []).map(([at, ...rest]) => [at + 48, ...rest]),
+  ];
+
+  const KICKS = fourBars([[0, 1], [7, 0.55], [10, 0.9], [16, 1], [26, 0.9]],
+    [[0, 1], [6, 0.6], [10, 0.9], [11, 0.5]]);
+  const SNARES = fourBars([[4, 1], [12, 1], [20, 1], [28, 1]],
+    [[4, 1], [12, 1], [13, 0.35], [14, 0.6], [15, 0.8]]);
+  const HATS = fourBars([[0, 0.6], [2, 1], [4, 0.6], [6, 1], [8, 0.6], [10, 1], [12, 0.6], [14, 1],
+    [16, 0.6], [18, 1], [20, 0.6], [22, 1], [24, 0.6], [25, 0.4], [26, 1]],
+  [[0, 0.6], [2, 1], [4, 0.6], [6, 1], [8, 0.6], [10, 1], [12, 0.6]]);
+  const OPEN_HATS = [[62, 0.9], [30, 0.6]];
+  const SHAKES = Array.from({ length: 64 }, (_, at) => [at, at % 4 === 2 ? 1 : at % 2 ? 0.45 : 0.7]);
+  const CLAPS = fourBars([[4, 1], [12, 1], [20, 1], [28, 1]], [[4, 1], [12, 1], [14, 0.7]]);
+  const BASS_NOTES = fourBars([ // [sixteenth, MIDI note, length in sixteenths, strength]
+    [0, 33, 3, 1], [3, 45, 1, 0.6], [6, 33, 2, 0.9], [10, 33, 2, 0.8], [12, 40, 2, 0.8], [14, 43, 2, 0.7],
+    [16, 29, 3, 1], [19, 41, 1, 0.6], [22, 29, 2, 0.9], [26, 31, 3, 1], [29, 43, 1, 0.6], [30, 31, 2, 0.8],
+  ], [[0, 29, 3, 1], [3, 41, 1, 0.6], [6, 29, 2, 0.9], [8, 31, 3, 1], [11, 43, 1, 0.6], [12, 35, 2, 0.8],
+    [14, 31, 2, 0.8]]);
+  const GUITAR_NOTES = fourBars([
+    [0, 57, 3, 1], [3, 60, 3, 0.8], [6, 64, 3, 0.95], [10, 62, 2, 0.75], [12, 60, 3, 0.8],
+    [16, 53, 3, 1], [19, 57, 3, 0.8], [22, 60, 3, 0.85], [25, 64, 4, 0.95],
+  ], [[0, 53, 3, 1], [3, 57, 3, 0.8], [6, 60, 2, 0.85], [8, 62, 3, 0.9], [11, 67, 3, 0.8], [14, 71, 2, 0.7]]);
+  const KEYS_CHORDS = fourBars([ // [sixteenth, MIDI notes, length in sixteenths, strength]
+    [0, [57, 64, 67, 72], 5, 1], [10, [57, 64, 67, 72], 2, 0.7],
+    [16, [53, 64, 67, 69], 5, 1], [26, [55, 62, 67, 71], 2, 0.7],
+  ], [[0, [53, 64, 67, 69], 5, 1], [8, [55, 62, 67, 71], 3, 0.8], [13, [55, 62, 67, 71], 2, 0.6]]);
+
+  const midiToHz = (note) => 440 * 2 ** ((note - 69) / 12);
+
+  // Seeded, so the clips are identical every time.
+  function createNoise(seed) {
+    let state = seed;
+    return () => {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2147483648 - 1;
+    };
+  }
+
+  // Adds a sound to a stereo clip. Pan runs from -1 (left) to 1 (right).
+  function addSound(clip, atSixteenth, pan, sound) {
+    const { left, right, sampleRate } = clip;
+    const start = Math.round(atSixteenth * SIXTEENTH * sampleRate);
+    const angle = (pan + 1) * Math.PI / 4;
+    const gainLeft = Math.cos(angle);
+    const gainRight = Math.sin(angle);
+    for (let i = 0; i < sound.length; i++) {
+      const at = (start + i) % left.length;
+      left[at] += sound[i] * gainLeft;
+      right[at] += sound[i] * gainRight;
+    }
+  }
+
+  // Fades a sound in and out at its ends, so it never clicks.
+  function edges(sound, sampleRate, attack, release) {
+    const a = Math.max(1, attack * sampleRate);
+    const r = Math.max(1, release * sampleRate);
+    for (let i = 0; i < sound.length; i++) {
+      sound[i] *= Math.min(1, i / a, (sound.length - i) / r);
+    }
+    return sound;
+  }
+
+  function kickSound(sampleRate) {
+    const sound = new Float32Array(Math.round(0.4 * sampleRate));
+    let phase = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      phase += 2 * Math.PI * (48 + 110 * Math.exp(-t / 0.028)) / sampleRate;
+      sound[i] = Math.sin(phase) * Math.exp(-t / 0.13);
+    }
+    return edges(sound, sampleRate, 0.001, 0.05);
+  }
+
+  function snareSound(sampleRate, noise) {
+    const sound = new Float32Array(Math.round(0.3 * sampleRate));
+    const smoothing = 1 - Math.exp(-2 * Math.PI * 1200 / sampleRate);
+    let low = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      const white = noise();
+      low += (white - low) * smoothing;
+      const body = Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.05)
+        + 0.5 * Math.sin(2 * Math.PI * 330 * t) * Math.exp(-t / 0.035);
+      sound[i] = 0.5 * body + 0.45 * (white - low) * Math.exp(-t / 0.06);
+    }
+    return edges(sound, sampleRate, 0, 0.05);
+  }
+
+  // Noise filtered to a band, shaped by a quick attack and an exponential decay.
+  function noiseBurst(sampleRate, noise, { low, high, attack, decay, seconds }) {
+    const sound = new Float32Array(Math.round(seconds * sampleRate));
+    const lowCut = 1 - Math.exp(-2 * Math.PI * low / sampleRate);
+    const highCut = 1 - Math.exp(-2 * Math.PI * high / sampleRate);
+    let a = 0;
+    let b = 0;
+    let c = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      b += (noise() - b) * highCut;
+      c += (b - c) * highCut;
+      a += (c - a) * lowCut;
+      sound[i] = (c - a) * Math.min(1, t / attack) * Math.exp(-t / decay);
+    }
+    return edges(sound, sampleRate, 0, Math.min(0.03, seconds / 3));
+  }
+
+  const hatSound = (sampleRate, noise, open = false) => noiseBurst(sampleRate, noise,
+    { low: 7000, high: 16000, attack: 0.0005, decay: open ? 0.12 : 0.025, seconds: open ? 0.4 : 0.12 });
+
+  // A clap is a few hands slightly apart, then the room.
+  function clapSound(sampleRate, noise) {
+    const sound = new Float32Array(Math.round(0.35 * sampleRate));
+    for (const [delay, decay, level] of [[0, 0.006, 1], [0.011, 0.006, 0.9], [0.023, 0.006, 0.85],
+      [0.031, 0.09, 0.8]]) {
+      const hand = noiseBurst(sampleRate, noise,
+        { low: 900, high: 2600, attack: 0.0004, decay, seconds: 0.3 });
+      const start = Math.round(delay * sampleRate);
+      for (let i = 0; i < hand.length && start + i < sound.length; i++) sound[start + i] += hand[i] * level;
+    }
+    return edges(sound, sampleRate, 0, 0.05);
+  }
+
+  // Plucked string (Karplus-Strong): a burst of noise circulates in a delay one period
+  // long, losing brightness and level on each pass.
+  function pluckSound(sampleRate, hz, seconds, noise) {
+    const release = 0.08;
+    const sound = new Float32Array(Math.round((seconds + release) * sampleRate));
+    const period = sampleRate / hz;
+    const string = new Float32Array(Math.ceil(period) + 2);
+
+    let soft = 0;
+    let sum = 0;
+    for (let i = 0; i < string.length; i++) {
+      soft += (noise() - soft) * 0.55; // a softer pick
+      string[i] = soft;
+      sum += soft;
+    }
+    for (let i = 0; i < string.length; i++) string[i] -= sum / string.length;
+
+    const loss = 10 ** (-3 / (hz * 3)); // 60 dB over 3 seconds
+    const delay = period - 0.5;          // averaging two samples adds the other half
+    const whole = Math.floor(delay);
+    const fraction = delay - whole;
+    const size = string.length;
+    let previous = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const a = string[(i - whole + size * 2) % size];
+      const b = string[(i - whole - 1 + size * 2) % size];
+      const delayed = a + (b - a) * fraction;
+      const next = loss * 0.5 * (delayed + previous);
+      previous = delayed;
+      string[i % size] = next;
+      sound[i] = next;
+    }
+    return edges(sound, sampleRate, 0.001, release);
+  }
+
+  // Electric piano: one sine bends the phase of another, with a short metallic "tine".
+  function pianoSound(sampleRate, hz, seconds) {
+    const release = 0.12;
+    const sound = new Float32Array(Math.round((seconds + release) * sampleRate));
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      const angle = 2 * Math.PI * hz * t;
+      const tone = Math.sin(angle + 1.3 * Math.exp(-t / 0.35) * Math.sin(angle));
+      const tine = 0.12 * Math.exp(-t / 0.06) * Math.sin(angle * 7);
+      sound[i] = (tone + tine) * Math.exp(-t / 0.9);
+    }
+    return edges(sound, sampleRate, 0.003, release);
+  }
+
+  // Sawtooth waves through a resonant low-pass filter. `cutoff(t)` gives its frequency.
+  function synthSound(sampleRate, hzs, seconds, { cutoff, resonance, attack, release, decay = Infinity }) {
+    const sound = new Float32Array(Math.round((seconds + release) * sampleRate));
+    const phases = hzs.map((_, i) => i / hzs.length);
+    let low = 0;
+    let band = 0;
+    for (let i = 0; i < sound.length; i++) {
+      const t = i / sampleRate;
+      let wave = 0;
+      hzs.forEach((hz, k) => {
+        phases[k] = (phases[k] + hz / sampleRate) % 1;
+        wave += 2 * phases[k] - 1;
+      });
+      // A state-variable filter: stable, and cheap enough to run on every sample.
+      const f = 2 * Math.sin(Math.PI * Math.min(cutoff(t), sampleRate / 6) / sampleRate);
+      low += f * band;
+      band += f * (wave / hzs.length - low - resonance * band);
+      sound[i] = low * Math.exp(-t / decay);
+    }
+    return edges(sound, sampleRate, attack, release);
+  }
+
+  const scaled = (sound, level) => sound.map((x) => x * level);
+
+  // How each generated sample is played. Each adds its notes to an empty clip.
+  const GENERATORS = {
+    'kick-snare'(clip) {
+      const noise = createNoise(1);
+      const kick = kickSound(clip.sampleRate);
+      const snare = snareSound(clip.sampleRate, noise);
+      for (const [at, level] of KICKS) addSound(clip, at, 0, scaled(kick, level));
+      for (const [at, level] of SNARES) addSound(clip, at, 0, scaled(snare, level * 0.9));
+    },
+    hats(clip) {
+      const noise = createNoise(3);
+      for (const [at, level] of HATS) addSound(clip, at, 0.35, scaled(hatSound(clip.sampleRate, noise), level));
+      for (const [at, level] of OPEN_HATS) {
+        addSound(clip, at, 0.35, scaled(hatSound(clip.sampleRate, noise, true), level));
+      }
+    },
+    shaker(clip) {
+      const noise = createNoise(4);
+      for (const [at, level] of SHAKES) {
+        const shake = noiseBurst(clip.sampleRate, noise,
+          { low: 4500, high: 11000, attack: 0.012, decay: 0.03, seconds: 0.12 });
+        addSound(clip, at, 0.55, scaled(shake, level));
+      }
+    },
+    claps(clip) {
+      const noise = createNoise(5);
+      for (const [at, level] of CLAPS) addSound(clip, at, -0.25, scaled(clapSound(clip.sampleRate, noise), level));
+    },
+    'synth-bass'(clip) {
+      for (const [at, note, length, level] of BASS_NOTES) {
+        const sound = synthSound(clip.sampleRate, [midiToHz(note)], length * SIXTEENTH * 0.9, {
+          cutoff: (t) => 180 + 1400 * level * Math.exp(-t / 0.09), resonance: 0.7,
+          attack: 0.003, release: 0.03,
+        });
+        addSound(clip, at, 0, scaled(sound, level));
+      }
+    },
+    'picked-guitar'(clip) {
+      const noise = createNoise(2);
+      for (const [at, note, length, level] of GUITAR_NOTES) {
+        const sound = pluckSound(clip.sampleRate, midiToHz(note), length * SIXTEENTH, noise);
+        const peak = sound.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+        addSound(clip, at, -0.4, scaled(sound, level / peak));
+      }
+    },
+    'e-piano'(clip) {
+      for (const [at, notes, length, level] of KEYS_CHORDS) {
+        for (const note of notes) {
+          const sound = pianoSound(clip.sampleRate, midiToHz(note), length * SIXTEENTH);
+          addSound(clip, at, 0.4, scaled(sound, level));
+        }
+      }
+    },
+    pad(clip) {
+      CHORDS.forEach(([at, notes], i) => {
+        const end = (CHORDS[i + 1]?.[0] ?? 64) - at;
+        notes.forEach((note, k) => {
+          const hz = midiToHz(note);
+          const sound = synthSound(clip.sampleRate, [hz * 0.997, hz, hz * 1.004], end * SIXTEENTH, {
+            cutoff: (t) => 700 + 500 * Math.sin(2 * Math.PI * 0.2 * (t + k)), resonance: 1.2,
+            attack: 0.35, release: 0.45,
+          });
+          addSound(clip, at, k % 2 ? 0.45 : -0.45, sound);
+        });
+      });
+    },
+  };
+
+  function createClip(sampleRate) {
+    const length = Math.round(CLIP_SECONDS * sampleRate);
+    return { left: new Float32Array(length), right: new Float32Array(length), sampleRate };
+  }
+
+  // Roughly how loud a clip sounds, in LUFS: lows count less and highs a little more,
+  // as in the broadcast loudness standard (ITU-R BS.1770).
+  function clipLoudness({ left, right, sampleRate }) {
+    const highpass = 1 - Math.exp(-2 * Math.PI * 60 / sampleRate);
+    const shelf = 1 - Math.exp(-2 * Math.PI * 1500 / sampleRate);
+    let power = 0;
+    for (const channel of [left, right]) {
+      let low = 0;
+      let below = 0;
+      for (const x of channel) {
+        low += (x - low) * highpass;
+        const y = x - low;
+        below += (y - below) * shelf;
+        const weighted = below + 1.58 * (y - below); // +4 dB above about 1.5 kHz
+        power += weighted * weighted;
+      }
+    }
+    return -0.691 + 10 * Math.log10(power / left.length);
+  }
+
+  // Sets a clip to the common loudness, unless that would put its peaks too high.
+  function setLoudness(clip) {
+    let peak = 0;
+    for (const channel of [clip.left, clip.right]) {
+      for (const x of channel) peak = Math.max(peak, Math.abs(x));
+    }
+    const level = Math.min(gain(LOUDNESS - clipLoudness(clip)), LOUDEST_PEAK / peak);
+    for (const channel of [clip.left, clip.right]) {
+      for (let i = 0; i < channel.length; i++) channel[i] *= level;
+    }
+  }
+
+  // One generated sample, with left and right samples. Slow, so made only when first needed.
+  function renderSample(id, sampleRate) {
+    const clip = createClip(sampleRate);
+    GENERATORS[id](clip);
+    setLoudness(clip);
+    return clip;
+  }
+
+  // ---- Exports ------------------------------------------------------------
+
+  return {
+    PARAMS: EFFECT_PARAMS.eq, EFFECT_PARAMS, PLAYER_PARAMS, snapshot, restore,
+    CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness,
+    routeId, routeParams, planRoutes,
+    EQ_BANDS, bandScale, quantizeBand, stepBand, formatBand, speakBand, parseBand, eqSettings,
+    fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
+    createStore, createLevelMeter, needleAngle, limitSample,
+    delaySettings, VOICES, shapeSample, driveSettings, reverbSettings, TANKS, prepareTank, renderSpring,
+  };
+})();
+</script>
+
+<script id="audio">
+// Everything that makes or measures sound. Uses stores and Web Audio, never the page.
+const Sound = (() => {
+  'use strict';
+
+  // ---- Sample player ------------------------------------------------------
+
+  const CLIP_FADE = 0.01; // seconds; avoids clicks when a sample starts or stops
+  const CLIP_LEAD = 0.03; // seconds; browsers render sound in chunks, so later is too late
+  const MIX_GLIDE = 0.015; // seconds; the level settles in about 50 ms as samples come and go
+
+  // Plays every sample that is down, all on one clock, so each keeps its place in the loop.
+  // `connect` receives the audio context and the player's output once, when sound starts.
+  // `connect(context)` returns where the samples go: `add(sampleId, node)` takes one sample's
+  // sound and returns a function to call once it has ended. The player knows nothing else.
+  function createPlayerAudio(store, connect) {
+    let context = null;
+    let router = null;
+    let startedAt = 0;
+    const buffers = {}; // made when a sample is first played
+    const playing = {}; // sample ID: { source, fade, level }
+
+    // Browsers allow sound only after a click or key press, so this waits for PLAY.
+    function prepare() {
+      context = new AudioContext({ latencyHint: 'playback' });
+      router = connect(context);
+    }
+
+    function bufferFor(id) {
+      if (!buffers[id]) {
+        const clip = Core.renderSample(id, context.sampleRate);
+        const buffer = context.createBuffer(2, clip.left.length, clip.sampleRate);
+        buffer.copyToChannel(clip.left, 0);
+        buffer.copyToChannel(clip.right, 1);
+        buffers[id] = buffer;
+      }
+      return buffers[id];
+    }
+
+    function start(id) {
+      const buffer = bufferFor(id); // can take a moment, so the time is read afterwards
+      const time = context.currentTime + CLIP_LEAD;
+      const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+      const fade = new GainNode(context, { gain: 0 });
+      fade.gain.setValueAtTime(0, time);
+      fade.gain.linearRampToValueAtTime(1, time + CLIP_FADE);
+      const level = new GainNode(context, { gain: Core.mixGain(Object.keys(playing).length + 1) });
+      source.connect(fade).connect(level);
+      const ended = router.add(id, level);
+      source.start(time, (time - startedAt) % Core.CLIP_SECONDS);
+      source.onended = () => {
+        level.disconnect();
+        ended();
+      };
+      playing[id] = { source, fade, level };
+    }
+
+    function stop(id) {
+      const { source, fade } = playing[id];
+      const time = context.currentTime + CLIP_LEAD;
+      fade.gain.setValueAtTime(1, time);
+      fade.gain.linearRampToValueAtTime(0, time + CLIP_FADE);
+      source.stop(time + CLIP_FADE);
+      delete playing[id];
+    }
+
+    // Starts and stops samples to match the keys, then evens out the level.
+    function follow() {
+      const wanted = store.get('playing') ? Core.samplesDown(store) : [];
+      for (const id of Object.keys(playing)) if (!wanted.includes(id)) stop(id);
+      for (const id of wanted) if (!playing[id]) start(id);
+      for (const { level } of Object.values(playing)) {
+        glide(context, level.gain, Core.mixGain(wanted.length), MIX_GLIDE);
+      }
+    }
+
+    store.subscribe((id) => {
+      if (id === 'playing' && store.get('playing')) {
+        if (!context) prepare();
+        context.resume();
+        startedAt = context.currentTime + CLIP_LEAD;
+      }
+      if (context) follow();
+    });
+  }
+
+  // ---- Listening to the sound for the meters ------------------------------
+
+  // Measures whatever is connected to `input`.
+  function createMeterTap(context) {
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const splitter = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    input.connect(splitter);
+    const [left, right] = [0, 1].map((channel) => {
+      const analyser = new AnalyserNode(context, { fftSize: 8192 });
+      splitter.connect(analyser, channel);
+      return { analyser, samples: new Float32Array(analyser.fftSize) };
+    });
+    let readUntil = context.currentTime;
+
+    return {
+      input,
+      // Passes on only the samples that have played since the last call.
+      read(levelMeter, reducedMotion) {
+        const now = context.currentTime;
+        const size = left.samples.length;
+        const fresh = Math.min(size, Math.round((now - readUntil) * context.sampleRate));
+        readUntil = now;
+        left.analyser.getFloatTimeDomainData(left.samples);
+        right.analyser.getFloatTimeDomainData(right.samples);
+        return levelMeter.advance(
+          left.samples, right.samples, size - fresh, context.sampleRate, reducedMotion);
+      },
+    };
+  }
+
+  // ---- Shaping curves -----------------------------------------------------
+
+  // Applies shape(x) to the signal, for x from -reach to reach. Oversampling reduces harsh
+  // digital overtones but can delay the sound slightly.
+  function createShaper(context, shape, reach, oversample = 'none') {
+    const points = 8193;
+    const curve = Float32Array.from({ length: points }, (_, i) =>
+      shape((i / (points - 1) * 2 - 1) * reach));
+    const input = new GainNode(context, { gain: 1 / reach }); // the curve spans -1 to 1
+    const output = new WaveShaperNode(context, { curve, oversample });
+    input.connect(output);
+    return { input, output };
+  }
+
+  // Protects ears and speakers. Comes after the meters, so they show the true level.
+  const createLimiter = (context) => createShaper(context, Core.limitSample, 32);
+
+  // ---- Smooth changes -----------------------------------------------------
+
+  // Time constants in seconds. A change is about 95% done after three of them.
+  const SMOOTH = 0.007;      // levels: quick, but without clicks
+  const FILTER_GLIDE = 0.03; // filters need longer, or Firefox ticks on a big jump
+  const POWER_FADE = 0.004;  // with LEAD, silent within 50 ms
+  const LEAD = 0.02;         // Firefox applies changes late; starting in the past would click
+  const FLAT = -3.01;        // filter Q in dB for no bump at the corner, so echoes cannot build up
+
+  function glide(context, param, value, timeConstant = SMOOTH) {
+    param.setTargetAtTime(value, context.currentTime + LEAD, timeConstant);
+  }
+
+  // ---- Routing (sample player spec section 9) -----------------------------
+
+  const SWITCH_REST = 0.1;   // seconds after a fade before a connection is removed
+  const TAIL_CHECK = 250;    // ms between checks of a copy that is ringing out
+  const TAIL_QUIET = 0.001;  // -60 dB: below this, a copy that is no longer used is removed
+
+  // Sends each sample through the effects it is routed to, in signal order, using as few
+  // copies of the effects as sound the same (see `Core.planRoutes`). Effects that are off
+  // are skipped, so nothing is made for them. Every connection fades in and out, so routes
+  // and switches change without a click. A copy no longer used keeps ringing where it is,
+  // and is removed once quiet.
+  // `effects`: each { id, store, sound, linear } in signal order. `routeOf(sampleId)`: the
+  // IDs it is routed to. `routes`: the store those come from. `made(effectId, copy)` runs for
+  // each new copy, for the meters.
+  function createRouter(context, { effects, routes, routeOf, output, made }) {
+    const sources = new Map(); // key: { sample, node }
+    const copies = new Map();  // copy name: { id, effect, links }
+    const links = new Map();   // source key: Map of target name to its fading connection
+    let count = 0;
+
+    const byId = Object.fromEntries(effects.map((effect) => [effect.id, effect]));
+    const linear = effects.filter((effect) => effect.linear).map((effect) => effect.id);
+    const targetOf = (name) => (name === 'out' ? output : copies.get(name).effect.input);
+
+    function link(from, to) {
+      const gain = new GainNode(context, { gain: 0 });
+      from.connect(gain).connect(to);
+      glide(context, gain.gain, 1, POWER_FADE);
+      return gain;
+    }
+
+    function unlink(from, gain) {
+      glide(context, gain.gain, 0, POWER_FADE);
+      setTimeout(() => {
+        gain.disconnect();
+        try {
+          from.disconnect(gain);
+        } catch {
+          // Already gone: an ended sample, or a removed copy, drops all its connections.
+        }
+      }, (LEAD + SWITCH_REST) * 1000);
+    }
+
+    // Brings one node's connections in line with the plan.
+    function relink(node, held, wanted) {
+      for (const [to, gain] of held) {
+        if (!wanted.has(to)) {
+          unlink(node, gain);
+          held.delete(to);
+        }
+      }
+      for (const to of wanted) if (!held.has(to)) held.set(to, link(node, targetOf(to)));
+    }
+
+    // Listens to a copy that is no longer used, and removes it once it is quiet.
+    function retire(copy) {
+      const listen = new AnalyserNode(context, { fftSize: 2048 });
+      const samples = new Float32Array(listen.fftSize);
+      copy.effect.output.connect(listen);
+      let quiet = 0;
+      const timer = setInterval(() => {
+        listen.getFloatTimeDomainData(samples);
+        const loudest = samples.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+        quiet = loudest < TAIL_QUIET ? quiet + 1 : 0;
+        if (quiet < 2) return;
+        clearInterval(timer);
+        for (const [, gain] of copy.links) unlink(copy.effect.output, gain);
+        setTimeout(() => {
+          copy.effect.output.disconnect();
+          copy.effect.close();
+        }, (LEAD + SWITCH_REST) * 1000);
+      }, TAIL_CHECK);
+    }
+
+    function update() {
+      const on = (id) => byId[id].store.get('power');
+      const plan = Core.planRoutes([...sources].map(([key, { sample }]) =>
+        ({ key, sample, route: routeOf(sample).filter((id) => byId[id] && on(id)) })), linear);
+
+      for (const [name, id] of Object.entries(plan.copies)) {
+        if (copies.has(name)) continue;
+        const effect = byId[id].sound(context, byId[id].store);
+        copies.set(name, { id, effect, links: new Map() });
+        made(id, effect);
+      }
+      for (const [name, copy] of copies) {
+        if (Object.hasOwn(plan.copies, name)) continue;
+        copies.delete(name);
+        retire(copy);
+      }
+
+      const wanted = new Map();
+      for (const [from, to] of plan.edges) {
+        if (!wanted.has(from)) wanted.set(from, new Set());
+        wanted.get(from).add(to);
+      }
+      for (const [key, { node }] of sources) relink(node, links.get(key), wanted.get(key) ?? new Set());
+      for (const [name, copy] of copies) relink(copy.effect.output, copy.links, wanted.get(name));
+    }
+
+    routes.subscribe(update);
+    for (const { store } of effects) store.subscribe((id) => { if (id === 'power') update(); });
+
+    return {
+      add(sample, node) {
+        const key = `sample ${count += 1}`;
+        sources.set(key, { sample, node });
+        links.set(key, new Map());
+        update();
+        return () => {
+          for (const [, gain] of links.get(key)) unlink(node, gain);
+          sources.delete(key);
+          links.delete(key);
+          update();
+        };
+      },
+    };
+  }
+
+  // ---- The delay ----------------------------------------------------------
+
+  const TAPE_GLIDE = 0.035;  // delay time: the pitch bends as it moves
+
+  // One side of the tape: record with saturation, wait, then play back with worn highs.
+  function createTapeLine(context, settings, time, wowHz, flutterHz) {
+    const record = new GainNode(context, { channelCount: 1, channelCountMode: 'explicit' });
+    const drive = new GainNode(context, { gain: settings.drive });
+    const tape = createShaper(context, Math.tanh, 8);
+    const undrive = new GainNode(context, { gain: 1 / settings.drive });
+    const delay = new DelayNode(context, { delayTime: time, maxDelayTime: 1.3 });
+    const rumble = new BiquadFilterNode(context, { type: 'highpass', frequency: 80, Q: FLAT });
+    const wear = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.loopHz, Q: FLAT });
+    record.connect(drive).connect(tape.input);
+    tape.output.connect(undrive).connect(delay).connect(rumble).connect(wear);
+
+    const wobble = [[wowHz, settings.wow], [flutterHz, settings.flutter]].map(([hz, depth]) => {
+      const wave = new OscillatorNode(context, { frequency: hz });
+      const amount = new GainNode(context, { gain: depth });
+      wave.connect(amount).connect(delay.delayTime);
+      wave.start();
+      return { wave, amount };
+    });
+
+    return {
+      record,
+      playback: wear,
+      update(next, nextTime) {
+        glide(context, drive.gain, next.drive);
+        glide(context, undrive.gain, 1 / next.drive);
+        glide(context, wear.frequency, next.loopHz, FILTER_GLIDE);
+        glide(context, delay.delayTime, nextTime, TAPE_GLIDE);
+        glide(context, wobble[0].amount.gain, next.wow);
+        glide(context, wobble[1].amount.gain, next.flutter);
+      },
+      stop() { for (const { wave } of wobble) wave.stop(); },
+    };
+  }
+
+  // Both tape lines and the routing between them.
+  function createEchoes(context, settings) {
+    // Recording fades in: an abrupt start would come back as a click in the echo.
+    const input = new GainNode(context, {
+      gain: 0, channelCount: 2, channelCountMode: 'explicit',
+    });
+    glide(context, input.gain, 1);
+    const output = new ChannelMergerNode(context, { numberOfInputs: 2 });
+    const sides = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    input.connect(sides);
+
+    // The two sides wobble at different rates, so they drift apart.
+    const left = createTapeLine(context, settings, settings.timeLeft, 0.6, 6.3);
+    const right = createTapeLine(context, settings, settings.timeRight, 0.67, 7.1);
+    left.playback.connect(output, 0, 0);
+    right.playback.connect(output, 0, 1);
+
+    const levels = ({ crossed, feedback }) => ({
+      leftIn: crossed ? 0.5 : 1,
+      rightInToLeft: crossed ? 0.5 : 0,
+      rightIn: crossed ? 0 : 1,
+      straight: crossed ? 0 : feedback,
+      across: crossed ? feedback : 0,
+    });
+    const start = levels(settings);
+    const path = (name, from, channel, to) => {
+      const node = new GainNode(context, { gain: start[name] });
+      from.connect(node, channel);
+      node.connect(to.record);
+      return [name, node];
+    };
+    const paths = [
+      path('leftIn', sides, 0, left),
+      path('rightInToLeft', sides, 1, left),
+      path('rightIn', sides, 1, right),
+      path('straight', left.playback, 0, left),
+      path('straight', right.playback, 0, right),
+      path('across', left.playback, 0, right),
+      path('across', right.playback, 0, left),
+    ];
+
+    return {
+      input,
+      output,
+      update(next) {
+        left.update(next, next.timeLeft);
+        right.update(next, next.timeRight);
+        const target = levels(next);
+        for (const [name, node] of paths) glide(context, node.gain, target[name]);
+      },
+      remove() {
+        left.stop();
+        right.stop();
+        for (const [, node] of paths) node.disconnect();
+        output.disconnect();
+      },
+    };
+  }
+
+  // The pattern for every effect: one input, one output, and a store to follow.
+  function createDelayAudio(context, store) {
+    const settings = Core.delaySettings(store);
+    const input = new GainNode(context, {
+      gain: settings.inputGain, channelCount: 2, channelCountMode: 'explicit',
+    });
+    const dry = new GainNode(context, { gain: settings.dryGain });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const wet = new GainNode(context, { gain: settings.echoGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    input.connect(dry).connect(level);
+    tone.connect(wet).connect(level).connect(output);
+
+    let echoes = null;
+    function loadTape() {
+      if (echoes) {
+        input.disconnect(echoes.input);
+        echoes.remove();
+      }
+      echoes = createEchoes(context, Core.delaySettings(store));
+      input.connect(echoes.input);
+      echoes.output.connect(tone);
+    }
+    loadTape();
+
+    const stopFollowing = store.subscribe((id) => {
+      if (id === 'power') {
+        const on = store.get('power');
+        if (on) loadTape(); // blank tape, so old echoes do not return
+        glide(context, output.gain, on ? 1 : 0, POWER_FADE);
+        return;
+      }
+      const next = Core.delaySettings(store);
+      glide(context, input.gain, next.inputGain);
+      glide(context, dry.gain, next.dryGain);
+      glide(context, wet.gain, next.echoGain);
+      glide(context, tone.frequency, next.toneHz, FILTER_GLIDE);
+      glide(context, level.gain, next.outputGain);
+      echoes.update(next);
+    });
+
+    return {
+      input,
+      output,
+      close() {
+        stopFollowing();
+        echoes.remove();
+      },
+    };
+  }
+
+  // ---- The drive ----------------------------------------------------------
+
+  const DRIVE_FAST = 0.004; // seconds, as for SMOOTH
+  const DRIVE_SLOW = 0.03;
+
+  // One voice: the signal and a constant bias go through the same curve, then the bias
+  // alone is taken away again, so changing it never thumps.
+  function createVoice(context, voice, settings) {
+    const shape = (x) => Core.shapeSample(voice, x);
+    const tube = createShaper(context, shape, 8, '4x');
+    const still = createShaper(context, shape, 8, '4x');
+    const trim = new GainNode(context, { gain: Core.VOICES[voice].trim });
+    const bias = new ConstantSourceNode(context, { offset: settings.offsets[voice] });
+    const cancel = new GainNode(context, { gain: -1 });
+    const level = new GainNode(context, { gain: settings.levels[voice] });
+    trim.connect(tube.input);
+    bias.connect(tube.input);
+    bias.connect(still.input);
+    still.output.connect(cancel).connect(level);
+    tube.output.connect(level);
+    bias.start();
+    return {
+      input: trim,
+      output: level,
+      update(next, levelTime) {
+        glide(context, bias.offset, next.offsets[voice]);
+        glide(context, level.gain, next.levels[voice], levelTime);
+      },
+      stop: () => bias.stop(),
+    };
+  }
+
+  // The pattern for every effect: one input, one output, and a store to follow.
+  function createDriveAudio(context, store) {
+    const settings = Core.driveSettings(store);
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const lowcut = new BiquadFilterNode(context, { type: 'highpass', frequency: settings.lowcutHz, Q: FLAT });
+    const drive = new GainNode(context, { gain: settings.driveGain });
+    const steady = new BiquadFilterNode(context, { type: 'highpass', frequency: 15, Q: FLAT });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const driven = new GainNode(context, { gain: settings.drivenGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+
+    // All voices run at once and VOICE fades between them.
+    const voices = Object.keys(Core.VOICES).map((name) => createVoice(context, name, settings));
+    input.connect(lowcut).connect(drive);
+    for (const voice of voices) {
+      drive.connect(voice.input);
+      voice.output.connect(steady);
+    }
+    steady.connect(tone).connect(driven).connect(level).connect(output);
+
+    // The clean path goes through the same oversampling, with a straight line for a curve,
+    // so both paths arrive together.
+    const straight = createShaper(context, (x) => x, 4, '4x');
+    const clean = new GainNode(context, { gain: settings.cleanGain });
+    input.connect(straight.input);
+    straight.output.connect(clean).connect(level);
+
+    let driveGain = settings.driveGain;
+    const stopFollowing = store.subscribe((id) => {
+      if (id === 'power') {
+        glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
+        return;
+      }
+      const next = Core.driveSettings(store);
+      glide(context, lowcut.frequency, next.lowcutHz, FILTER_GLIDE);
+      // Whichever change makes the sound quieter goes first, so a big jump never bursts.
+      const rising = next.driveGain > driveGain;
+      driveGain = next.driveGain;
+      glide(context, drive.gain, next.driveGain, rising ? DRIVE_SLOW : DRIVE_FAST);
+      glide(context, tone.frequency, next.toneHz, FILTER_GLIDE);
+      glide(context, driven.gain, next.drivenGain);
+      glide(context, clean.gain, next.cleanGain);
+      glide(context, level.gain, next.outputGain);
+      for (const voice of voices) voice.update(next, rising ? DRIVE_FAST : DRIVE_SLOW);
+    });
+
+    return {
+      input,
+      output,
+      close() {
+        stopFollowing();
+        for (const voice of voices) voice.stop();
+      },
+    };
+  }
+
+  // ---- The reverb ---------------------------------------------------------
+
+  const RENEW_EVERY = 400;   // ms between new spring sounds while a knob moves; loading a
+                             // long one takes Chrome 10 ms, so more often drops frames
+  const MOST_SPRINGS = 6;    // older spring sounds still ringing, including the current one
+  const SPRING_FADE = 0.05;  // seconds
+
+  // The springs. A change of DECAY, TANK or DRIP needs a new spring sound: new notes go to
+  // the new one, while the old one rings out by itself.
+  function createSpringTank(context, store) {
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const output = new GainNode(context);
+    const tanks = {}; // prepared when first used
+    let ringing = []; // oldest first
+    let timer = null;
+    let renewedAt = -Infinity;
+
+    function renew() {
+      timer = null;
+      renewedAt = performance.now();
+      const name = store.get('tank');
+      const decay = store.get('decay');
+      tanks[name] ??= Core.prepareTank(context.sampleRate, name);
+      const sound = Core.renderSpring(tanks[name], decay, store.get('drip') / 100);
+      const buffer = context.createBuffer(2, sound.left.length, context.sampleRate);
+      buffer.copyToChannel(sound.left, 0);
+      buffer.copyToChannel(sound.right, 1);
+
+      const first = ringing.length === 0;
+      const feed = new GainNode(context, { gain: first ? 1 : 0 });
+      const springs = new ConvolverNode(context, { buffer, disableNormalization: true });
+      const level = new GainNode(context);
+      input.connect(feed).connect(springs).connect(level).connect(output);
+
+      const time = context.currentTime + LEAD;
+      const previous = ringing.at(-1);
+      if (previous) {
+        feed.gain.setValueAtTime(0, time);
+        feed.gain.linearRampToValueAtTime(1, time + SPRING_FADE);
+        previous.feed.gain.setValueAtTime(1, time);
+        previous.feed.gain.linearRampToValueAtTime(0, time + SPRING_FADE);
+        previous.timer = setTimeout(() => remove(previous), (previous.decay * 1.1 + 0.2) * 1000);
+      }
+      ringing.push({ feed, springs, level, decay });
+      if (ringing.length > MOST_SPRINGS) retire(ringing[0]);
+    }
+
+    function remove(spring) {
+      clearTimeout(spring.timer);
+      input.disconnect(spring.feed);
+      spring.level.disconnect();
+      ringing = ringing.filter((other) => other !== spring);
+    }
+
+    // Too many at once: fade the oldest away early.
+    function retire(spring) {
+      clearTimeout(spring.timer);
+      glide(context, spring.level.gain, 0, SPRING_FADE / 3);
+      ringing = ringing.filter((other) => other !== spring);
+      setTimeout(() => {
+        input.disconnect(spring.feed);
+        spring.level.disconnect();
+      }, 400);
+    }
+
+    renew();
+    return {
+      input,
+      output,
+      change() {
+        timer ??= setTimeout(renew, Math.max(0, renewedAt + RENEW_EVERY - performance.now()));
+      },
+      // Forget everything still ringing.
+      clear() {
+        clearTimeout(timer);
+        for (const spring of [...ringing]) remove(spring);
+        renew();
+      },
+      close() {
+        clearTimeout(timer);
+        for (const spring of [...ringing]) remove(spring);
+      },
+    };
+  }
+
+  // The pattern for every effect: one input, one output, and a store to follow.
+  function createReverbAudio(context, store) {
+    const settings = Core.reverbSettings(store);
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const dry = new GainNode(context, { gain: settings.dryGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    input.connect(dry).connect(level).connect(output);
+
+    // Each side strikes its own spring, with a quarter of the other side mixed in.
+    const sides = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    const strikers = new ChannelMergerNode(context, { numberOfInputs: 2 });
+    input.connect(sides);
+    for (const [from, to, amount] of [[0, 0, 0.75], [1, 0, 0.25], [1, 1, 0.75], [0, 1, 0.25]]) {
+      const path = new GainNode(context, { gain: amount });
+      sides.connect(path, from);
+      path.connect(strikers, 0, to);
+    }
+
+    const strike = new GainNode(context, { gain: settings.strike });
+    const drive = createShaper(context, Math.tanh, 8, '2x');
+    const ease = new GainNode(context, { gain: settings.ease });
+    const tank = createSpringTank(context, store);
+    const rumble = new BiquadFilterNode(context, { type: 'highpass', frequency: 100, Q: FLAT });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const wet = new GainNode(context, { gain: settings.wetGain });
+    strikers.connect(strike).connect(drive.input);
+    drive.output.connect(ease).connect(tank.input);
+    tank.output.connect(rumble).connect(tone).connect(wet).connect(level);
+
+    const stopFollowing = store.subscribe((id) => {
+      if (id === 'power') {
+        const on = store.get('power');
+        if (on) tank.clear(); // so an old tail does not return
+        glide(context, output.gain, on ? 1 : 0, POWER_FADE);
+        return;
+      }
+      if (id === 'decay' || id === 'tank' || id === 'drip') {
+        tank.change();
+        return;
+      }
+      const next = Core.reverbSettings(store);
+      glide(context, strike.gain, next.strike);
+      glide(context, ease.gain, next.ease);
+      glide(context, tone.frequency, next.toneHz, FILTER_GLIDE);
+      glide(context, dry.gain, next.dryGain);
+      glide(context, wet.gain, next.wetGain);
+      glide(context, level.gain, next.outputGain);
+    });
+
+    return {
+      input,
+      output,
+      close() {
+        stopFollowing();
+        tank.close();
+      },
+    };
+  }
+
+  // ---- The graphic EQ -----------------------------------------------------
+
+  // The pattern for every effect: one input, one output, and a store to follow. One peaking
+  // filter per band, in series, then OUT. Only filters and gains, so the EQ stays linear and
+  // samples can share a copy.
+  function createEqAudio(context, store) {
+    const settings = Core.eqSettings(store);
+    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
+    const filters = settings.bands.map(({ hz, boost, q }) =>
+      new BiquadFilterNode(context, { type: 'peaking', frequency: hz, gain: boost, Q: q }));
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    let end = input;
+    for (const filter of filters) end = end.connect(filter);
+    end.connect(level).connect(output);
+
+    const stopFollowing = store.subscribe((id) => {
+      if (id === 'power') {
+        glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
+        return;
+      }
+      const next = Core.eqSettings(store);
+      next.bands.forEach(({ boost, q }, i) => {
+        glide(context, filters[i].gain, boost, FILTER_GLIDE);
+        glide(context, filters[i].Q, q, FILTER_GLIDE);
+      });
+      glide(context, level.gain, next.outputGain);
+    });
+
+    return { input, output, close: stopFollowing };
+  }
+
+  // ---- Exports ------------------------------------------------------------
+
+  return {
+    createPlayerAudio, createMeterTap, createLimiter, createRouter,
+    createEqAudio, createDelayAudio, createDriveAudio, createReverbAudio,
+  };
+})();
+</script>
+
+<script id="ui">
+(() => {
+  'use strict';
+
+  function element(className, text = '') {
+    const node = document.createElement('div');
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  // ---- Settings memory ----------------------------------------------------
+
+  const SAVE_AFTER = 300; // ms after the last change
+
+  // Keeps a store's settings in this browser, under `key`, so they survive page switches and
+  // reloads: each effect's settings, and the routes. Without storage (blocked, or full) the
+  // page works as before, just without remembering.
+  function createSettingsMemory(store, params, key) {
+    try {
+      Core.restore(params, store, localStorage.getItem(key));
+    } catch {
+      return;
+    }
+    let timer = null;
+    function save() {
+      clearTimeout(timer);
+      timer = null;
+      try {
+        localStorage.setItem(key, JSON.stringify(Core.snapshot(params, store)));
+      } catch {
+        // Nothing to do: the settings simply aren't remembered.
+      }
+    }
+    store.subscribe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(save, SAVE_AFTER);
+    });
+    addEventListener('pagehide', () => { if (timer !== null) save(); });
+    // Another tab may change these settings, for example with a selector lamp.
+    addEventListener('storage', (event) => {
+      if (event.key === key) Core.restore(params, store, event.newValue);
+    });
+  }
+
+  // ---- Panel scaling ------------------------------------------------------
+
+  const stage = document.querySelector('.stage');
+
+  function fitPanel() {
+    const width = document.documentElement.clientWidth;
+    stage.style.setProperty('--scale', Math.min(2, Math.max(0.75, width / 1000)));
+  }
+  addEventListener('resize', fitPanel);
+  fitPanel();
+
+  // ---- Drawing ------------------------------------------------------------
+
+  // Controls waiting for the next frame: one draw each, however many input events arrive.
+  const pending = new Set();
+
+  function drawPending() {
+    for (const draw of pending) draw();
+    pending.clear();
+  }
+
+  // Draws a control now, and again on the next frame after its value changes.
+  function keepDrawn(store, id, draw) {
+    draw();
+    store.subscribe((changed) => { if (changed === id) pending.add(draw); });
+  }
+
+  // ---- Knob ---------------------------------------------------------------
+
+  const DRAG_RANGE = 200;       // screen px for the full range
+  const FINE_DRAG_RANGE = 1000;
+  const DRAG_THRESHOLD = 3;     // keeps a double-click from nudging the value
+  const WHEEL_STEP = 100;       // px of scrolling per step
+  const WHEEL_UNIT = [1, WHEEL_STEP / 3, WHEEL_STEP]; // px per pixel, line and page
+
+  const knobAngle = (position) => -135 + 270 * position;
+
+  const fluteCount = (radius) => Math.round(radius * 1.2);
+
+  // A circle with shallow scallops, like the grip on a Bakelite knob.
+  function flutedPath(radius) {
+    const flutes = fluteCount(radius);
+    const points = flutes * 8;
+    let path = '';
+    for (let i = 0; i < points; i++) {
+      const angle = i / points * 2 * Math.PI;
+      const depth = radius * 0.045 * Math.abs(Math.sin(angle * flutes / 2)) ** 0.7;
+      const r = radius * 0.955 + depth;
+      path += `${i ? 'L' : 'M'}${(r * Math.sin(angle)).toFixed(2)} ${(-r * Math.cos(angle)).toFixed(2)}`;
+    }
+    return `${path}Z`;
+  }
+
+  // Grooves between the flutes, running from the cap to the edge.
+  function groovePath(inner, outer, count) {
+    let path = '';
+    for (let i = 0; i < count; i++) {
+      const x = Math.sin(i / count * 2 * Math.PI);
+      const y = -Math.cos(i / count * 2 * Math.PI);
+      path += `M${(x * inner).toFixed(2)} ${(y * inner).toFixed(2)}`
+        + `L${(x * outer).toFixed(2)} ${(y * outer).toFixed(2)}`;
+    }
+    return path;
+  }
+
+  function knobDrawing(param, diameter) {
+    const r = diameter / 2;
+    const half = r + 12;
+    const cap = r * 0.74;
+    const ticks = param.ticks.map((value) => {
+      const end = r + (value === param.majorTick ? 10 : 7);
+      const angle = knobAngle(Core.dialPosition(param, value));
+      return `<line class="knob-tick" y1="${-r - 4}" y2="${-end}" transform="rotate(${angle})"/>`;
+    }).join('');
+    return `
+      <svg viewBox="${-half} ${-half} ${half * 2} ${half * 2}" aria-hidden="true"
+        style="inset: -12px; width: ${half * 2}px; height: ${half * 2}px">
+        <circle cy="${r * 0.2}" r="${r * 1.16}" fill="url(#knob-shadow)"/>
+        ${ticks}
+        <g data-turns>
+          <path class="knob-flutes" d="${flutedPath(r)}"/>
+          <path class="knob-grooves" d="${groovePath(cap, r * 0.96, fluteCount(r))}"/>
+        </g>
+        <circle r="${r * 0.985}" fill="url(#knob-skirt-light)"/>
+        <circle r="${cap}" fill="url(#knob-cap)" stroke="url(#knob-rim)"/>
+        <g data-turns><rect class="knob-pointer" x="-1.25" y="${-r * 0.93}" width="2.5"
+          height="${r * 0.55}" rx="1"/></g>
+      </svg>`;
+  }
+
+  // The longest readout this knob can show, such as "1000 ms" or "+12.0 dB".
+  function widestReadout(param) {
+    let widest = '';
+    const count = Math.round((param.max - param.min) / param.fineStep);
+    for (let i = 0; i <= count; i++) {
+      const text = Core.format(param, Core.stepBy(param, param.min, i, true));
+      if (text.length >= widest.length) widest = text;
+    }
+    return widest;
+  }
+
+  function createKnob(zone, store, id) {
+    const param = Core.PARAMS[id];
+    const diameter = Number(zone.style.getPropertyValue('--d'));
+
+    const knob = element('knob');
+    knob.style.width = knob.style.height = `${diameter}px`;
+    knob.innerHTML = knobDrawing(param, diameter);
+    knob.tabIndex = 0;
+    knob.setAttribute('role', 'slider');
+    knob.setAttribute('aria-label', param.label);
+    knob.setAttribute('aria-valuemin', param.min);
+    knob.setAttribute('aria-valuemax', param.max);
+    const turning = knob.querySelectorAll('[data-turns]');
+
+    const readout = element('readout');
+    const readoutValue = element('readout-value');
+    const defaultText = Core.format(param, param.default);
+    readoutValue.dataset.default = defaultText;
+    readoutValue.style.setProperty('--extra', widestReadout(param).length - defaultText.length);
+    const readoutText = document.createElement('span');
+    readoutValue.append(readoutText);
+    readout.append(readoutValue);
+
+    const input = document.createElement('input');
+    input.className = 'readout-input';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.hidden = true;
+    input.setAttribute('aria-label', `${param.label} value in ${param.spokenUnit}`);
+
+    zone.append(element('label', param.label), knob, readout, input);
+
+    function draw() {
+      const value = store.get(id);
+      const turn = `rotate(${knobAngle(Core.dialPosition(param, value))})`;
+      for (const part of turning) part.setAttribute('transform', turn);
+      readoutText.textContent = Core.format(param, value);
+      knob.setAttribute('aria-valuenow', value);
+      knob.setAttribute('aria-valuetext', Core.speak(param, value));
+    }
+    keepDrawn(store, id, draw);
+
+    // Drag. The position is unrounded and grows by each movement, so pressing
+    // Shift partway through changes the speed without moving the value.
+    let drag = null;
+
+    // For every change that is not a drag; keeps a drag in progress in step.
+    function change(value) {
+      store.set(id, value);
+      if (drag) drag.position = Core.toPosition(param, store.get(id));
+    }
+
+    knob.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || drag) return;
+      knob.focus({ preventScroll: true });
+      knob.setPointerCapture(event.pointerId);
+      drag = {
+        pointer: event.pointerId,
+        y: event.clientY,
+        moving: false,
+        position: Core.toPosition(param, store.get(id)),
+      };
+    });
+
+    knob.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.pointer) return;
+      if (event.buttons === 0) { // released where the browser could not report it
+        drag = null;
+        return;
+      }
+      const distance = drag.y - event.clientY;
+      if (!drag.moving && Math.abs(distance) < DRAG_THRESHOLD) return;
+      drag.y = event.clientY;
+      if (!drag.moving) {
+        drag.moving = true;
+        return;
+      }
+      if (distance === 0) return;
+      const range = event.shiftKey ? FINE_DRAG_RANGE : DRAG_RANGE;
+      drag.position = Math.min(1, Math.max(0, drag.position + distance / range));
+      store.set(id, Core.quantize(param, Core.fromPosition(param, drag.position), event.shiftKey));
+    });
+
+    // Fires after release, cancellation or loss of capture.
+    knob.addEventListener('lostpointercapture', (event) => {
+      if (drag && event.pointerId === drag.pointer) drag = null;
+    });
+
+    knob.addEventListener('dblclick', () => change(param.default));
+
+    // Wheel. Some systems turn Shift + wheel sideways, so use the larger axis.
+    let scrolled = 0;
+    knob.addEventListener('wheel', (event) => {
+      if (event.ctrlKey) return; // browser zoom
+      event.preventDefault();
+      const { deltaX, deltaY } = event;
+      const delta = -(Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY)
+        * WHEEL_UNIT[event.deltaMode];
+      if (delta * scrolled < 0) scrolled = 0;
+      scrolled += delta;
+      const steps = Math.trunc(scrolled / WHEEL_STEP);
+      if (steps === 0) return;
+      scrolled -= steps * WHEEL_STEP;
+      change(Core.stepBy(param, store.get(id), steps, event.shiftKey));
+    }, { passive: false });
+    knob.addEventListener('pointerleave', () => { scrolled = 0; });
+
+    // Keyboard
+    knob.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const step = (count, fine) => change(Core.stepBy(param, store.get(id), count, fine));
+      switch (event.key) {
+        case 'ArrowUp': case 'ArrowRight': step(1, event.shiftKey); break;
+        case 'ArrowDown': case 'ArrowLeft': step(-1, event.shiftKey); break;
+        case 'PageUp': step(10); break;
+        case 'PageDown': step(-10); break;
+        case 'Home': change(param.min); break;
+        case 'End': change(param.max); break;
+        case 'Enter': if (!event.repeat) startTyping(); break;
+        default: return;
+      }
+      event.preventDefault();
+    });
+
+    // Typed values
+    let typing = false;
+
+    function startTyping() {
+      typing = true;
+      input.value = Core.format(param, store.get(id));
+      input.hidden = false;
+      readout.hidden = true;
+      input.focus();
+      input.select();
+    }
+
+    function stopTyping(apply) {
+      if (!typing) return; // hiding the field also fires blur
+      typing = false;
+      const value = apply ? Core.parse(param, input.value) : null;
+      if (value !== null) change(value);
+      input.hidden = true;
+      readout.hidden = false;
+    }
+
+    readout.addEventListener('click', startTyping);
+    input.addEventListener('blur', () => stopTyping(true));
+    input.addEventListener('keydown', (event) => {
+      if (event.repeat || event.isComposing) return;
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      event.preventDefault();
+      stopTyping(event.key === 'Enter');
+      knob.focus({ preventScroll: true });
+    });
+  }
+
+  // ---- Sliders: the graphic EQ's bands -------------------------------------
+
+  const SLIDER_TOP = 25;         // px: the top of each slider's column in the unit
+  const SLIDER_TRAVEL = 88;      // px of cap travel, from full boost to full cut
+  const SLIDER_HEIGHT = 106;     // px: each slider's column, its click area
+  const SLIDER_NOTCH = 4;        // screen px of dragging that the cap stays at 0
+  const SLIDER_FINE = 5;         // Shift + drag is this many times slower
+
+  // One band's slider. Its value is the slider position; `scale()` gives the boost it makes
+  // at the current RANGE. The cap follows the pointer along its slot, sticking briefly at 0.
+  // `typeValue()` asks the bank to open its readout for typing.
+  function createSlider(store, id, { scale, typeValue }) {
+    const param = Core.PARAMS[id];
+    const slider = element('slider');
+    slider.tabIndex = -1;
+    slider.setAttribute('role', 'slider');
+    slider.setAttribute('aria-orientation', 'vertical');
+    slider.setAttribute('aria-label', param.band);
+    slider.setAttribute('aria-valuemin', param.min);
+    slider.setAttribute('aria-valuemax', param.max);
+    const cap = element('slider-cap');
+    slider.append(element('slider-slot'), cap);
+
+    keepDrawn(store, id, draw);
+    keepDrawn(store, 'range', draw);
+    function draw() {
+      const value = store.get(id);
+      cap.style.transform = `translateY(${(param.max - value) / (param.max - param.min) * SLIDER_TRAVEL}px)`;
+      slider.setAttribute('aria-valuenow', value);
+      slider.setAttribute('aria-valuetext', Core.speakBand(value, scale()));
+    }
+
+    const change = (value) => {
+      store.set(id, value);
+      if (drag) drag.raw = toRaw(store.get(id));
+    };
+
+    // Dragging. `raw` is unrounded and has a notch of extra travel at 0.
+    let drag = null;
+    const toRaw = (value) => value + Math.sign(value) * (drag ? drag.notch : 0);
+    const fromRaw = (raw) => (Math.abs(raw) <= drag.notch ? 0 : raw - Math.sign(raw) * drag.notch);
+
+    slider.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || drag) return;
+      slider.focus({ preventScroll: true });
+      slider.setPointerCapture(event.pointerId);
+      // Measured once, at the start: the panel's scale turns screen px into slider units.
+      const perPixel = (param.max - param.min)
+        / (SLIDER_TRAVEL * slider.getBoundingClientRect().height / SLIDER_HEIGHT);
+      drag = { pointer: event.pointerId, y: event.clientY, moving: false, perPixel, notch: 0 };
+      drag.notch = SLIDER_NOTCH / 2 * perPixel;
+      drag.raw = toRaw(store.get(id));
+    });
+
+    slider.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.pointer) return;
+      if (event.buttons === 0) {
+        drag = null;
+        return;
+      }
+      const distance = drag.y - event.clientY;
+      if (!drag.moving && Math.abs(distance) < DRAG_THRESHOLD) return;
+      drag.y = event.clientY;
+      if (!drag.moving) {
+        drag.moving = true;
+        return;
+      }
+      if (distance === 0) return;
+      const reach = param.max + drag.notch;
+      const speed = event.shiftKey ? drag.perPixel / SLIDER_FINE : drag.perPixel;
+      drag.raw = Math.min(reach, Math.max(-reach, drag.raw + distance * speed));
+      store.set(id, Core.quantizeBand(param, fromRaw(drag.raw), scale(), event.shiftKey));
+    });
+
+    slider.addEventListener('lostpointercapture', (event) => {
+      if (drag && event.pointerId === drag.pointer) drag = null;
+    });
+
+    slider.addEventListener('dblclick', () => change(param.default));
+
+    let scrolled = 0;
+    slider.addEventListener('wheel', (event) => {
+      if (event.ctrlKey) return;
+      event.preventDefault();
+      const { deltaX, deltaY } = event;
+      const delta = -(Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY)
+        * WHEEL_UNIT[event.deltaMode];
+      if (delta * scrolled < 0) scrolled = 0;
+      scrolled += delta;
+      const steps = Math.trunc(scrolled / WHEEL_STEP);
+      if (steps === 0) return;
+      scrolled -= steps * WHEEL_STEP;
+      change(Core.stepBand(param, store.get(id), scale(), steps, event.shiftKey));
+    }, { passive: false });
+    slider.addEventListener('pointerleave', () => { scrolled = 0; });
+
+    // Up and Down change the value; Left and Right belong to the bank.
+    slider.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const step = (count, fine) => change(Core.stepBand(param, store.get(id), scale(), count, fine));
+      switch (event.key) {
+        case 'ArrowUp': step(1, event.shiftKey); break;
+        case 'ArrowDown': step(-1, event.shiftKey); break;
+        case 'PageUp': step(10); break;
+        case 'PageDown': step(-10); break;
+        case 'Home': change(param.max); break;
+        case 'End': change(param.min); break;
+        case 'Enter': if (!event.repeat) typeValue(); break;
+        default: return;
+      }
+      event.preventDefault();
+    });
+
+    return slider;
+  }
+
+  // The bands as one tab stop, with ticks between them, the frequencies below, and one
+  // readout (in `readoutZone`) for the band being dragged or focused.
+  function createSliderBank(zone, store, readoutZone) {
+    const scale = () => Core.bandScale(store.get('range'));
+    const bands = Core.EQ_BANDS;
+    const width = Number(zone.style.getPropertyValue('--w')) / bands.length;
+    let focused = 0;
+    let active = null; // the band shown in the readout
+
+    const group = element('sliders');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Bands');
+
+    // Ticks in the gaps: full, half and no boost or cut; the one at 0 is longer.
+    const marks = [0, 0.25, 0.5, 0.75, 1].map((at) => SLIDER_TOP + 9 + at * SLIDER_TRAVEL);
+    const ticks = [];
+    for (let gap = 1; gap < bands.length; gap++) {
+      for (const [i, y] of marks.entries()) {
+        const half = i === 2 ? 4.5 : 3;
+        ticks.push(`<line class="slider-tick" x1="${gap * width - half}" x2="${gap * width + half}" y1="${y}" y2="${y}"/>`);
+      }
+    }
+    zone.innerHTML = `<svg class="slider-ticks" width="${zone.style.getPropertyValue('--w')}" height="160" aria-hidden="true">${ticks.join('')}</svg>`;
+
+    const sliders = bands.map(({ id, label }, i) => {
+      const slider = createSlider(store, id, { scale, typeValue: startTyping });
+      slider.style.left = `${i * width}px`;
+      slider.addEventListener('focus', () => { focusBand(i, false); show(i); });
+      slider.addEventListener('blur', () => show(null));
+      const name = element('slider-label', label);
+      name.style.left = `${i * width}px`;
+      name.setAttribute('aria-hidden', 'true');
+      zone.append(name);
+      return slider;
+    });
+    sliders[focused].tabIndex = 0;
+    group.append(...sliders);
+    zone.append(group);
+
+    function focusBand(i, move = true) {
+      sliders[focused].tabIndex = -1;
+      focused = i;
+      sliders[i].tabIndex = 0;
+      if (move) sliders[i].focus();
+    }
+
+    group.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (!move) return;
+      event.preventDefault();
+      const next = focused + move;
+      if (next >= 0 && next < bands.length) focusBand(next); // stops at the ends
+    });
+
+    // The readout: "1.6 kHz  +3.5 dB" while a band is dragged or focused.
+    const readout = element('bank-readout');
+    const bandName = document.createElement('span');
+    const value = document.createElement('span');
+    value.className = 'bank-value';
+    readout.append(bandName, value);
+    const input = document.createElement('input');
+    input.className = 'readout-input bank-input';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.hidden = true;
+    readoutZone.append(readout, input);
+
+    function drawReadout() {
+      readout.classList.toggle('shown', active !== null);
+      bandName.textContent = active === null ? '' : bands[active].name;
+      value.textContent = active === null ? '' : Core.formatBand(store.get(bands[active].id), scale());
+    }
+    for (const { id } of bands) keepDrawn(store, id, drawReadout);
+    keepDrawn(store, 'range', drawReadout);
+
+    function show(i) {
+      if (typing) return;
+      active = i;
+      pending.add(drawReadout);
+    }
+
+    // Clicking the readout keeps the focus on the band, then opens it for typing.
+    readout.addEventListener('pointerdown', (event) => event.preventDefault());
+    readout.addEventListener('click', () => { if (active !== null) startTyping(); });
+
+    let typing = false;
+    function startTyping() {
+      typing = true;
+      const { id, name } = bands[active ?? focused];
+      input.setAttribute('aria-label', `${name} value in decibels`);
+      input.value = Core.formatBand(store.get(id), scale());
+      // Over the value it replaces. Measured once, when typing starts.
+      input.style.left = `${readout.offsetLeft + value.offsetLeft + value.offsetWidth / 2}px`;
+      input.hidden = false;
+      value.hidden = true;
+      input.focus();
+      input.select();
+    }
+
+    function stopTyping(apply) {
+      if (!typing) return;
+      typing = false;
+      const { id } = bands[focused];
+      const next = apply ? Core.parseBand(Core.PARAMS[id], input.value, scale()) : null;
+      if (next !== null) store.set(id, next);
+      input.hidden = true;
+      value.hidden = false;
+    }
+
+    input.addEventListener('blur', () => {
+      stopTyping(true);
+      show(null);
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.repeat || event.isComposing) return;
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      event.preventDefault();
+      stopTyping(event.key === 'Enter');
+      sliders[focused].focus({ preventScroll: true });
+    });
+  }
+
+  // ---- Radio groups: the mode lever and the sample keys -------------------
+
+  // Adds the roles, clicks and arrow keys. Only the selected item is a tab stop.
+  function connectRadios(store, id, param, group, items, { wrap }) {
+    const { options } = param;
+    const selected = () => options.findIndex((option) => option.value === store.get(id));
+
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', param.label);
+    items.forEach((item, i) => {
+      item.setAttribute('role', 'radio');
+      item.setAttribute('aria-label', options[i].name);
+      item.addEventListener('click', () => store.set(id, options[i].value));
+    });
+
+    keepDrawn(store, id, () => {
+      items.forEach((item, i) => {
+        item.setAttribute('aria-checked', i === selected());
+        item.tabIndex = i === selected() ? 0 : -1;
+      });
+    });
+
+    group.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const move = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+      if (!move) return;
+      event.preventDefault();
+      const count = options.length;
+      const target = selected() + move;
+      const next = wrap ? (target + count) % count : Math.min(count - 1, Math.max(0, target));
+      store.set(id, options[next].value);
+      items[next].focus();
+    });
+  }
+
+  // ---- Switches -----------------------------------------------------------
+
+  const MODE_ROW_HEIGHT = 20;
+  const POWER_TRAVEL = 12;
+
+  function createModeSwitch(zone, store, id) {
+    const param = Core.PARAMS[id];
+
+    const rows = param.options.length;
+    const height = rows * MODE_ROW_HEIGHT;
+    const group = element('mode');
+    group.style.top = `${80 - height / 2}px`; // centred on the knobs
+    group.innerHTML = `
+      <svg width="16" height="${height}" aria-hidden="true">
+        <rect class="switch-slot" x="5" y="4.5" width="6" height="${height - 9}" rx="3"/>
+        <g class="switch-lever">
+          <rect x="0.5" y="4" width="15" height="12" rx="2.5" fill="url(#lever-steel)" stroke="#000"/>
+          <path class="switch-grip" d="M3 8.5H13M3 11.5H13"/>
+        </g>
+      </svg>`;
+    const lever = group.querySelector('.switch-lever');
+    const items = param.options.map((option) => element('mode-row', option.label));
+    group.append(...items);
+    zone.append(element('label', param.label), group);
+
+    // A lever stops at its ends, so the arrow keys do not wrap around.
+    connectRadios(store, id, param, group, items, { wrap: false });
+    keepDrawn(store, id, () => {
+      const index = param.options.findIndex((option) => option.value === store.get(id));
+      lever.style.transform = `translateY(${index * MODE_ROW_HEIGHT}px)`;
+    });
+  }
+
+  function createPowerSwitch(zone, store, panel) {
+    const { label } = Core.PARAMS.power;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'power';
+    button.setAttribute('role', 'switch');
+    button.innerHTML = `
+      <svg width="28" height="16" style="left: 3px; top: 4px" aria-hidden="true">
+        <rect class="switch-slot" x="0.5" y="5" width="27" height="6" rx="3"/>
+        <g class="switch-lever">
+          <rect x="1.5" y="0.5" width="13" height="15" rx="2.5" fill="url(#lever-steel)" stroke="#000"/>
+          <path class="switch-grip" d="M6.5 3.5V12.5M9.5 3.5V12.5"/>
+        </g>
+      </svg>`;
+    button.append(label, element('lamp'));
+    const lever = button.querySelector('.switch-lever');
+    zone.append(button);
+
+    keepDrawn(store, 'power', () => {
+      const on = store.get('power');
+      button.setAttribute('aria-checked', on);
+      lever.style.transform = `translateX(${on ? POWER_TRAVEL : 0}px)`;
+      panel.classList.toggle('lit', on);
+    });
+
+    button.addEventListener('click', () => store.set('power', !store.get('power')));
+  }
+
+  // ---- Meter --------------------------------------------------------------
+
+  const METER = { pivotX: 56, pivotY: 88, arc: 56, numerals: 64 };
+  const METER_MARKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
+  // Signs appear only at the two ends, as on a real VU meter.
+  const METER_NUMERALS = { '-20': '-20', '-10': '10', '-5': '5', '-3': '3', 0: '0', 3: '+3' };
+
+  const vuToAngle = (vu) => Core.needleAngle(10 ** (vu / 20));
+
+  function meterPoint(angle, radius) {
+    const a = angle * Math.PI / 180;
+    const x = METER.pivotX + radius * Math.sin(a);
+    const y = METER.pivotY - radius * Math.cos(a);
+    return `${x.toFixed(2)} ${y.toFixed(2)}`;
+  }
+
+  function meterArc(fromVu, toVu, radius) {
+    return `M${meterPoint(vuToAngle(fromVu), radius)}`
+      + `A${radius} ${radius} 0 0 1 ${meterPoint(vuToAngle(toVu), radius)}`;
+  }
+
+  function meterTicks(marks) {
+    return marks.map((vu) => {
+      const inner = METER.arc - (vu in METER_NUMERALS ? 6 : 4);
+      return `M${meterPoint(vuToAngle(vu), METER.arc)}L${meterPoint(vuToAngle(vu), inner)}`;
+    }).join('');
+  }
+
+  function meterFace(channel) {
+    const { arc, numerals, pivotX, pivotY } = METER;
+    const labels = Object.entries(METER_NUMERALS).map(([vu, text]) => {
+      const [x, y] = meterPoint(vuToAngle(Number(vu)), numerals).split(' ');
+      return `<text x="${x}" y="${y}">${text}</text>`;
+    }).join('');
+    return `
+      <svg width="112" height="100">
+        <rect class="meter-light" width="112" height="100" fill="url(#meter-bulb)"/>
+        <path class="meter-scale" d="${meterArc(-20, 0, arc)}${meterTicks(METER_MARKS.filter((vu) => vu <= 0))}"/>
+        <path class="meter-over" stroke-width="3" d="${meterArc(0, 3, arc - 1)}"/>
+        <path class="meter-over" d="${meterTicks(METER_MARKS.filter((vu) => vu > 0))}"/>
+        ${labels}
+        <text x="56" y="62" style="font-size: 12px">VU</text>
+        <text x="12" y="12" style="font-size: 10px">${channel}</text>
+      </svg>
+      <svg class="meter-needle" width="4" height="58"><path d="M2 0V58"/></svg>
+      <svg width="112" height="100">
+        <circle cx="${pivotX}" cy="${pivotY + 2}" r="12" fill="#1a0f08"/>
+        <circle cx="${pivotX}" cy="${pivotY}" r="2.5" fill="#000" fill-opacity="0.6"/>
+      </svg>
+      <div class="lamp"></div>
+      <div class="meter-glass"></div>`;
+  }
+
+  // Knows nothing about where its levels come from.
+  function createMeter(zone, channel, left) {
+    const meter = element('meter');
+    meter.style.left = `${left}px`;
+    const face = element('meter-window');
+    face.innerHTML = meterFace(channel);
+    meter.append(face);
+    zone.append(meter);
+    const needle = face.querySelector('.meter-needle');
+    const lamp = face.querySelector('.lamp');
+    let shownAngle = null;
+    let shownPeak = false;
+
+    return {
+      show(amplitude, peak) {
+        const angle = Core.needleAngle(amplitude).toFixed(2);
+        if (angle !== shownAngle) {
+          shownAngle = angle;
+          needle.style.transform = `rotate(${angle}deg)`;
+        }
+        if (peak !== shownPeak) {
+          shownPeak = peak;
+          lamp.classList.toggle('on', peak);
+        }
+      },
+    };
+  }
+
+  // ---- Sample player ------------------------------------------------------
+
+  const ROW_LENGTH = 8;   // sample keys in a row
+  const REFUSED_FOR = 600; // ms the count stays bright after a sixth key is refused
+
+  function createKey(lines) {
+    const key = document.createElement('button');
+    key.type = 'button';
+    key.className = 'key';
+    const cap = element('key-cap');
+    // Longer words are set a little tighter, so they fit the square keys.
+    lines.forEach((line, i) => cap.append(...(i ? [' '] : []),
+      element(line.length > 8 ? 'key-line tight' : 'key-line', line)));
+    key.append(cap);
+    return { key, cap };
+  }
+
+  // The 24 sample keys: any of them down at once, up to MAX_SAMPLES. One tab stop for the
+  // whole grid; the arrow keys move between keys, and Space or Enter presses one.
+  // Each key's corner lamp, or E, sends that sample through this page's effect or not:
+  // `route` is { store, idOf(sampleId), name }, and the player knows nothing more of it.
+  function createSampleKeys(store, route, count, status) {
+    const grid = element('sample-keys');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Samples');
+    let focused = 0;
+    let refusedTimer = null;
+
+    const keys = Core.PLAYER_SAMPLES.map(({ id, lines, name, generated }, i) => {
+      const { key, cap } = createKey(lines);
+      key.classList.add('sample-key');
+      key.setAttribute('aria-label', name);
+      key.tabIndex = i === focused ? 0 : -1;
+      const lamp = element('key-route');
+      lamp.append(element('lamp'));
+      cap.append(lamp);
+      if (generated) {
+        const routeId = route.idOf(id);
+        keepDrawn(route.store, routeId, () => {
+          const routed = route.store.get(routeId);
+          key.dataset.routed = routed;
+          key.setAttribute('aria-describedby', routed ? 'sample-routed' : 'sample-dry');
+        });
+      } else {
+        key.setAttribute('aria-disabled', 'true');
+        key.setAttribute('aria-describedby', 'sample-waiting');
+      }
+      key.addEventListener('click', (event) => {
+        focusKey(i, false);
+        if (!generated) return;
+        if (event.target.closest('.key-route')) toggleRoute(id);
+        else toggle(id);
+      });
+      keepDrawn(store, id, () => key.setAttribute('aria-pressed', store.get(id)));
+      keepDrawn(store, id, drawCount);
+      return key;
+    });
+    const hint = (id, text) => {
+      const hidden = element('visually-hidden', text);
+      hidden.id = id;
+      return hidden;
+    };
+    grid.append(...keys, hint('sample-waiting', 'Not available yet'),
+      hint('sample-routed', `Through ${route.name}. E to change`),
+      hint('sample-dry', `Not through ${route.name}. E to change`));
+
+    function toggleRoute(id) {
+      const routeId = route.idOf(id);
+      route.store.set(routeId, !route.store.get(routeId));
+    }
+
+    function toggle(id) {
+      if (store.get(id)) {
+        store.set(id, false);
+      } else if (Core.samplesDown(store).length < Core.MAX_SAMPLES) {
+        store.set(id, true);
+      } else {
+        refuse();
+      }
+    }
+
+    function refuse() {
+      count.classList.add('refused');
+      status.textContent = '';
+      status.textContent = `${Core.MAX_SAMPLES} samples at most. Release one first.`;
+      clearTimeout(refusedTimer);
+      refusedTimer = setTimeout(() => count.classList.remove('refused'), REFUSED_FOR);
+    }
+
+    function drawCount() {
+      count.textContent = `${Core.samplesDown(store).length} OF ${Core.MAX_SAMPLES}`;
+    }
+
+    function focusKey(i, move = true) {
+      keys[focused].tabIndex = -1;
+      focused = i;
+      keys[i].tabIndex = 0;
+      if (move) keys[i].focus();
+    }
+
+    grid.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === 'e' || event.key === 'E') {
+        event.preventDefault();
+        if (Core.PLAYER_SAMPLES[focused].generated) toggleRoute(Core.PLAYER_SAMPLES[focused].id);
+        return;
+      }
+      const row = Math.floor(focused / ROW_LENGTH) * ROW_LENGTH;
+      const target = {
+        ArrowLeft: focused - 1, ArrowRight: focused + 1,
+        ArrowUp: focused - ROW_LENGTH, ArrowDown: focused + ROW_LENGTH,
+        Home: row, End: row + ROW_LENGTH - 1,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      if (target >= 0 && target < keys.length) focusKey(target); // edges stop, as on paper
+    });
+
+    return grid;
+  }
+
+  function createPlayerPanel(panel, store, route) {
+    const count = element('sample-count');
+    count.setAttribute('aria-hidden', 'true'); // each key already says whether it is down
+    const status = element('visually-hidden');
+    status.setAttribute('role', 'status');
+    const grid = createSampleKeys(store, route, count, status);
+
+    const transport = (label, top) => {
+      const { key, cap } = createKey([label]);
+      key.classList.add('transport');
+      key.style.top = `${top}px`;
+      return { key, cap };
+    };
+
+    const { key: play, cap } = transport(Core.PLAYER_PARAMS.playing.label, 18);
+    cap.append(element('lamp'));
+    play.addEventListener('click', () => store.set('playing', true));
+    keepDrawn(store, 'playing', () => play.setAttribute('aria-pressed', store.get('playing')));
+
+    const { key: stop } = transport('STOP', 71);
+    stop.addEventListener('click', () => store.set('playing', false));
+
+    const { key: clear } = transport('CLEAR', 124);
+    clear.addEventListener('click', () => {
+      for (const id of Core.samplesDown(store)) store.set(id, false);
+    });
+
+    panel.append(count, grid, play, stop, clear, status);
+  }
+
+  // ---- Effect selector ----------------------------------------------------
+
+  // Every effect, in signal order, which is also clockwise round the selector from bottom
+  // left. Each built effect is its own page, with its sound code; the others show a dot,
+  // and the knob skips them. Every built effect that is on plays, on every page. `linear`
+  // effects only scale and add the sound, so samples can share a copy (Core.planRoutes).
+  const EFFECTS = [
+    { id: 'eq', label: 'EQ', name: 'EQ', page: 'graphic-eq.html', angle: -150, sound: Sound.createEqAudio, linear: true },
+    { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90, sound: Sound.createDriveAudio, linear: false },
+    { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30, linear: false },
+    { id: 'delay', label: 'DELAY', name: 'Digital delay', page: null, angle: 30, linear: true },
+    { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90, sound: Sound.createDelayAudio, linear: true },
+    { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150, sound: Sound.createReverbAudio, linear: true },
+  ];
+  const BUILT = EFFECTS.filter((effect) => effect.page);
+  const SELECTOR_CENTER = { x: 107, y: 95 }; // in the selector's zone
+  const SELECTOR_NAMES = 60;   // px from the center to the middle of each name
+  const SELECTOR_LAMP_GAP = 5; // px from the edge of a name's box to the middle of its lamp
+  const SELECTOR_TURN = 130;   // ms, so the knob is seen to turn before the page changes
+  const FOCUS_SELECTOR = 'rack:focus-selector'; // keeps keyboard focus across the page change
+
+  const selectorPoint = (angle, radius) => {
+    const a = angle * Math.PI / 180;
+    return { x: SELECTOR_CENTER.x + radius * Math.sin(a), y: SELECTOR_CENTER.y - radius * Math.cos(a) };
+  };
+
+  // Degrees between two directions, the short way round.
+  const turnBetween = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+
+  // `stores` holds every built effect's store, for its `power`. `leave` runs before the page
+  // changes.
+  function createEffectSelector(panel, currentId, stores, leave) {
+    const current = BUILT.findIndex((effect) => effect.id === currentId);
+    const selector = document.createElement('nav');
+    selector.className = 'selector';
+    selector.setAttribute('aria-label', 'Effects');
+    const ticks = BUILT.map(({ angle }) =>
+      `<line class="knob-tick" y1="-20.5" y2="-22" transform="rotate(${angle})"/>`).join('');
+    selector.innerHTML = `
+      <svg viewBox="-24 -24 48 48" width="84" height="84" aria-hidden="true">
+        <circle cy="3" r="18" fill="url(#knob-shadow)"/>
+        <circle r="22" fill="none" pointer-events="all"/>
+        ${ticks}
+        <g class="selector-pointer">
+          <path class="selector-head" d="M-2.2 -18H2.2L6 -8.5A11 11 0 1 1 -6 -8.5Z"/>
+          <path class="selector-line" d="M0 -15.5V-4"/>
+        </g>
+      </svg>`;
+    const pointer = selector.querySelector('.selector-pointer');
+
+    // Effects still to come: a printed dot where the name will go.
+    for (const { angle } of EFFECTS.filter((effect) => !effect.page)) {
+      const dot = element('selector-dot');
+      const { x, y } = selectorPoint(angle, SELECTOR_NAMES);
+      dot.style.left = `${x}px`;
+      dot.style.top = `${y}px`;
+      selector.append(dot);
+    }
+
+    // The names: a radio group with one tab stop, where choosing opens the effect's page.
+    const group = element('selector-names');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', 'Effect page');
+    const links = BUILT.map(({ label, name, page, angle }, i) => {
+      const link = document.createElement('a');
+      link.href = page;
+      link.textContent = label;
+      link.setAttribute('role', 'radio');
+      link.setAttribute('aria-label', name);
+      link.setAttribute('aria-checked', i === current);
+      link.tabIndex = i === current ? 0 : -1;
+      const { x, y } = selectorPoint(angle, SELECTOR_NAMES);
+      link.style.left = `${x}px`;
+      link.style.top = `${y}px`;
+      link.addEventListener('click', (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // new tab
+        event.preventDefault();
+        select(i);
+      });
+      return link;
+    });
+    group.append(...links);
+
+    group.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === ' ') {
+        event.preventDefault();
+        return;
+      }
+      const move = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+      if (!move) return;
+      event.preventDefault();
+      const next = (current + move + BUILT.length) % BUILT.length;
+      links[next].focus();
+      select(next, true);
+    });
+
+    // The on/off lamps, each beside its name on the outer side. The same setting as POWER.
+    const lamps = BUILT.map(({ id, name }) => {
+      const lamp = document.createElement('button');
+      lamp.type = 'button';
+      lamp.className = 'selector-lamp';
+      lamp.setAttribute('role', 'switch');
+      lamp.setAttribute('aria-label', `${name} on`);
+      lamp.append(element('lamp'));
+      const store = stores[id];
+      keepDrawn(store, 'power', () => lamp.setAttribute('aria-checked', store.get('power')));
+      lamp.addEventListener('click', () => store.set('power', !store.get('power')));
+      return lamp;
+    });
+
+    selector.append(group, ...lamps);
+    panel.querySelector('.transport').before(selector); // keeps the tab order left to right
+
+    // Placed once the names have their width. Nothing moves after this.
+    BUILT.forEach(({ angle }, i) => {
+      const { x, y } = selectorPoint(angle, SELECTOR_NAMES);
+      const side = angle < 0 ? -1 : 1;
+      const reach = links[i].offsetWidth / 2 + SELECTOR_LAMP_GAP;
+      lamps[i].style.left = `${x + side * reach}px`;
+      lamps[i].style.top = `${y}px`;
+    });
+
+    const turnTo = (i) => { pointer.style.transform = `rotate(${BUILT[i].angle}deg)`; };
+    turnTo(current);
+
+    function select(i, byKeyboard = false) {
+      if (i === current) return;
+      turnTo(i);
+      leave();
+      if (byKeyboard) {
+        try { sessionStorage.setItem(FOCUS_SELECTOR, '1'); } catch { /* focus starts at the top */ }
+      }
+      setTimeout(() => { location.href = BUILT[i].page; }, SELECTOR_TURN);
+    }
+
+    // The knob turns towards the cursor: to the built effect nearest in direction.
+    selector.querySelector('svg').addEventListener('click', (event) => {
+      const box = event.currentTarget.getBoundingClientRect();
+      const right = event.clientX - (box.left + box.width / 2);
+      const up = box.top + box.height / 2 - event.clientY;
+      const direction = Math.atan2(right, up) * 180 / Math.PI; // 0 is straight up
+      const distances = BUILT.map(({ angle }) => turnBetween(angle, direction));
+      select(distances.indexOf(Math.min(...distances)));
+    });
+
+    // Arrived by the arrow keys: keep the focus on the selector.
+    try {
+      if (sessionStorage.getItem(FOCUS_SELECTOR)) {
+        sessionStorage.removeItem(FOCUS_SELECTOR);
+        links[current].focus();
+      }
+    } catch {
+      // Nothing to do.
+    }
+
+    // Coming back with the browser's Back button can show this page as it was left.
+    addEventListener('pageshow', () => turnTo(current));
+  }
+
+  // ---- Startup ------------------------------------------------------------
+
+  // A store for every built effect, kept in this browser. This page shows one of them.
+  const effectId = document.querySelector('[data-effect]').dataset.effect;
+  const stores = Object.fromEntries(BUILT.map(({ id }) => {
+    const effectStore = Core.createStore(Core.EFFECT_PARAMS[id]);
+    createSettingsMemory(effectStore, Core.EFFECT_PARAMS[id], `rack:settings:${id}`);
+    return [id, effectStore];
+  }));
+  const store = stores[effectId];
+
+  createModeSwitch(document.querySelector('[data-mode]'), store, 'range');
+  for (const zone of document.querySelectorAll('[data-knob]')) {
+    createKnob(zone, store, zone.dataset.knob);
+  }
+  const bandZone = document.querySelector('[data-bands]');
+  if (bandZone) createSliderBank(bandZone, store, document.querySelector('[data-power]'));
+
+  const meterZone = document.querySelector('[data-meters]');
+  const meterLeft = createMeter(meterZone, 'L', 4);
+  const meterRight = createMeter(meterZone, 'R', 124);
+
+  // Last, and after the unlit panel has been styled, so that the lamps warm up on load.
+  const panel = document.querySelector('[data-effect]');
+  panel.getBoundingClientRect();
+  createPowerSwitch(document.querySelector('[data-power]'), store, panel);
+
+  // Which keys are down is kept between pages too; playback is not, so each page starts stopped.
+  const playerStore = Core.createStore(Core.PLAYER_PARAMS);
+  const keyParams = Object.fromEntries(Core.PLAYER_SAMPLES.map(({ id }) => [id, Core.PLAYER_PARAMS[id]]));
+  createSettingsMemory(playerStore, keyParams, 'rack:samples');
+  const playerPanel = document.querySelector('.player');
+  // Which effects each sample goes through. The corner lamps show this page's effect.
+  const routeParams = Core.routeParams(BUILT.map(({ id }) => id));
+  const routeStore = Core.createStore(routeParams);
+  createSettingsMemory(routeStore, routeParams, 'rack:routes');
+  createPlayerPanel(playerPanel, playerStore, {
+    store: routeStore,
+    idOf: (sampleId) => Core.routeId(sampleId, effectId),
+    name: BUILT.find(({ id }) => id === effectId).name,
+  });
+  createEffectSelector(playerPanel, effectId, stores, () => playerStore.set('playing', false));
+
+  // Each sample goes through the effects it is routed to that are on, in signal order. The
+  // meters measure this page's effect alone: every copy of it.
+  let meterTap = null; // exists once sound has started
+  Sound.createPlayerAudio(playerStore, (context) => {
+    const limiter = Sound.createLimiter(context);
+    meterTap = Sound.createMeterTap(context);
+    limiter.output.connect(context.destination);
+    return Sound.createRouter(context, {
+      effects: BUILT.map(({ id, sound, linear }) => ({ id, sound, linear, store: stores[id] })),
+      routes: routeStore,
+      routeOf: (sampleId) => BUILT.map(({ id }) => id)
+        .filter((id) => routeStore.get(Core.routeId(sampleId, id))),
+      output: limiter.input,
+      made: (id, copy) => { if (id === effectId) copy.output.connect(meterTap.input); },
+    });
+  });
+
+  // ---- Animation loop: the only place that draws changes ------------------
+
+  const levelMeter = Core.createLevelMeter();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let previousTime = null;
+
+  function frame(time) {
+    drawPending();
+    const elapsed = previousTime === null ? 0 : time - previousTime;
+    previousTime = time;
+    const levels = meterTap && store.get('power')
+      ? meterTap.read(levelMeter, reducedMotion.matches)
+      : levelMeter.fall(elapsed / 1000, reducedMotion.matches);
+    meterLeft.show(levels.left, levels.peakLeft);
+    meterRight.show(levels.right, levels.peakRight);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>

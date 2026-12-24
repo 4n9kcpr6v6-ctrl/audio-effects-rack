@@ -9,7 +9,7 @@ const scriptIn = (html, id) => new RegExp(`<script id="${id}">([\\s\\S]*?)</scri
 const loadCore = (html) => new Function(`${scriptIn(html, 'core')}; return Core;`)();
 
 const first = read('index.html');
-const others = ['tube-drive.html', 'spring-reverb.html'];
+const others = ['tube-drive.html', 'spring-reverb.html', 'graphic-eq.html'];
 
 // Splits code at its "---- Name ----" headings. Notes in parentheses are not part of a name.
 function sections(code) {
@@ -59,6 +59,6 @@ test('every page names itself in the effect selector', () => {
   const entries = [...first.matchAll(/\{ id: '(\w+)', label: .*?page: '([\w.-]+)'/g)];
   assert.deepEqual(entries.map(([, , page]) => page).sort(), ['index.html', ...others].sort());
   // Effects still to come have no page yet.
-  assert.equal([...first.matchAll(/\{ id: '\w+', label: .*?page: null/g)].length, 3);
+  assert.equal([...first.matchAll(/\{ id: '\w+', label: .*?page: null/g)].length, 2);
   for (const [, id, page] of entries) assert.match(read(page), new RegExp(`data-effect="${id}"`));
 });

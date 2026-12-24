@@ -73,7 +73,7 @@ In the effect order, clockwise from bottom left, so the dial reads like the sign
 
 | Angle | Name | Built |
 |---|---|---|
-| -150° | EQ | step 4 |
+| -150° | EQ | yes (step 4) |
 | -90° | DRIVE | yes |
 | -30° | BITS | step 6 |
 | 30° | DELAY | step 5 |

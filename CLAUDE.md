@@ -9,7 +9,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
 | Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Kept settings complete; presets come at step 7 of the roadmap |
 | 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Phases 1-4 complete; phase 5 waits for the provided samples |
-| SLIDE RULE, graphic EQ | `graphic-eq.html` | `docs/graphic-eq/` | Approved; phase 1 in progress (step 4) |
+| SLIDE RULE, graphic EQ | `graphic-eq.html` | `docs/graphic-eq/` | Phases 1-2 built (panel, sliders and sound); phase 2 in review (step 4) |
 | QUARTZ LINE, BIT DUST | new pages | `docs/new-effects/notes.md` | Designed; specs written when each starts |
 
 - `docs/roadmap.md`: the order in which the planned work is built.
@@ -42,7 +42,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 ## Architecture
 - `<script id="core">` defines `Core`: `EFFECT_PARAMS` (every effect's settings) and `PARAMS` (this page's effect, the only part that differs between pages), scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, the samples (`PLAYER_SAMPLES`, `renderSample`), `snapshot`, `restore`, and every effect's settings functions. It never touches the page; the tests extract it by `id` and run it in Node.
 - `<script id="audio">` defines `Sound`: `createPlayerAudio`, `createMeterTap`, `createLimiter`, `createRouter`, and every effect's sound code. It uses stores and Web Audio, never the page. Each effect has one input, one output and `close()`. The router sends each sample through the effects it is routed to that are on, following `Core.planRoutes`, and removes copies once their tails are quiet.
-- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, `createEffectSelector`, `createSettingsMemory`. To add an effect, add its settings to `EFFECT_PARAMS`, its sound code to the audio script and its entry (with `page` and `sound`) to `EFFECTS`, in every page.
+- `<script id="ui">` holds everything that touches the page. Component names: `createKnob`, `createSlider` and `createSliderBank` (the EQ's bands), `createModeSwitch`, `createPowerSwitch`, `createMeter`, `createPlayerPanel`, `createEffectSelector`, `createSettingsMemory`. To add an effect, add its settings to `EFFECT_PARAMS`, its sound code to the audio script and its entry (with `page` and `sound`) to `EFFECTS`, in every page.
 - Schedule every audio change slightly ahead (`LEAD`, `CLIP_LEAD`); Firefox clicks otherwise. Check clicks with live sound, not only offline renders.
 - The sample player is shared by all effects and must not know about any of them. It has its own `PLAYER_PARAMS` and store; the keys that are down are kept (`rack:samples`), playback is not. Each page shows one effect, but has a store for every built effect and a route store (`rack:routes`); each sample plays through the effects it is routed to that are on, in signal order.
 - `EFFECT_PARAMS` is the only source of each effect's labels, ranges, defaults, steps, tapers, units and ticks.
