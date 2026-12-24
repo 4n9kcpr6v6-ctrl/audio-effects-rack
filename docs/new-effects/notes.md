@@ -13,6 +13,8 @@ Status: still being discussed, started 2026-12-23. Write no spec, plan or code u
 EQ, drive, digitizer, digital delay, Amber Echo, spring reverb. A sample passes only through the effects it is routed to, in this order. Both delays stay (confirmed). The digital delay comes before the tape, so the tape warms and wears the crisp repeats, not the other way round.
 
 ## Digital delay (agreed so far)
+The spec is now `docs/digital-delay/spec.md`, which wins where it differs from these notes.
+
 - A clean digital delay, like an early-1980s rack unit: crisp, exact repeats, in clear contrast to the tape of Amber Echo.
 - Times that fit the 96 BPM clips, such as 1/4 or dotted 1/8.
 
@@ -29,6 +31,12 @@ EQ, drive, digitizer, digital delay, Amber Echo, spring reverb. A sample passes 
 No display: on 2026-12-24 the user decided every effect shows only its VU meters (720-960), so the segment-digit time display planned at 650-720 is dropped and the small knobs share its room, as on Hot Bottle. When the spec is written, decide whether TIME's readout also shows the milliseconds (such as `1/8.  469 ms`), which the display used to show.
 
 At 96 BPM a 1/4 note is 625 ms; the longest time, a dotted whole bar, is 3750 ms.
+
+Decided in the step 5 interview (2026-12-24):
+- TIME's readout shows the note and the milliseconds, such as `1/8.  469 ms`.
+- Changing TIME or FEEL while playing crossfades the repeats quickly from the old time to the new one, with no pitch change, in contrast with Amber Echo's tape glide.
+- No HOLD switch: the seven controls above stay as planned.
+- Defaults: TIME 1/8, FEEL DOTTED (469 ms), FEEDBACK 35%, TONE 100%, STEREO 50%, MIX 30%, OUT 0 dB.
 
 ## EQ (agreed so far)
 The spec is now `docs/graphic-eq/spec.md`, which wins where it differs from these notes.
