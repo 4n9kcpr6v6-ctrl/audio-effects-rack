@@ -2,7 +2,7 @@
 
 Shared rules are in the root `CLAUDE.md`. These apply only to the digital delay, `digital-delay.html`.
 
-- The spec and plan are approved (2026-12-24). Build one phase of `plan.md` at a time on the `quartz-line` branch, ask to commit at the end of each, and stop for review.
+- The spec and plan are approved (2026-12-24), and all three phases are built; phase 3 is in review. Work on the `quartz-line` branch.
 - Times are note lengths at the samples' fixed 96 BPM. Never add free milliseconds or tempo sync.
 - Clean and exact: no saturation, wobble or noise. That is Amber Echo's job.
 - Changing TIME or FEEL crossfades between two read-outs; never glide the delay time, which would bend the pitch.

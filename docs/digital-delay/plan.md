@@ -21,12 +21,12 @@ audio01/
 - **Test:** parameter and timing tests (all 18 times, readouts, typing), the shared-code test over five pages, every input on TIME, screenshots at 700, 1000 and 2000 px, and accessibility.
 - **Your review:** the name, the layout and the feel of TIME's clicks.
 
-### Phase 2: The delay (built, in review)
+### Phase 2: The delay (complete)
 - **Build:** `digitalDelaySettings` and `createDigitalDelayAudio`: two read-outs with the crossfade, TONE in the feedback loop, the STEREO blend from centred to ping-pong, and MIX. In every page, and linear in the router.
 - **Test:** repeats exactly on time for all 18 combinations; feedback ratios; TONE at 100% unfiltered; STEREO at 0, 50 and 100%; crossfades with no click or pitch change, with live sound; shared copies; worst-case load with five effects.
 - **Your review:** play every sample with a few times and feels, and change TIME while it plays. Expect a round of adjustment by ear.
 
-### Phase 3: Acceptance
+### Phase 3: Acceptance (built, in review)
 - **Build:** fixes from the full checklist; the README, roadmap and root `CLAUDE.md` updated.
 - **Test:** section 8 of the spec, and every page's earlier checks, in Chrome.
 - **Your review:** the finished unit. Once you accept it, I merge it into `main` locally.

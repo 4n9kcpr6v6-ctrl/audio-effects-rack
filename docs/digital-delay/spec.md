@@ -1,6 +1,6 @@
 # Stereo Digital Delay: Specification
 
-Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); phases 1 and 2 built; phase 2 in review. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
+Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); phases 1-3 built; phase 3 (acceptance) in review. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
 
 ## 1. Overview
 
@@ -99,23 +99,25 @@ The selector's DELAY position becomes a built effect: `page: 'digital-delay.html
 
 ## 8. Acceptance criteria
 
+Checked on 2026-12-24 in Chrome, with live sound and offline renders; touch was tested with simulated touch events. Measured: every repeat of all 18 times within one sample; at 95% each repeat carries 0.9025 of the last one's energy at every STEREO setting; worst case with five effects 13.3% of a core (15.4% at the longest delay and DECAY); 60 fps while dragging with five routes.
+
 ### Look and controls
-- [ ] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
-- [ ] TIME clicks between its six positions by mouse, touch, wheel and keyboard, and its readout shows note and milliseconds for all 18 combinations of TIME and FEEL.
-- [ ] Every other control works as on the other units. Amber appears only on the meters and lamps.
+- [x] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
+- [x] TIME clicks between its six positions by mouse, touch, wheel and keyboard, and its readout shows note and milliseconds for all 18 combinations of TIME and FEEL.
+- [x] Every other control works as on the other units. Amber appears only on the meters and lamps.
 
 ### Sound
-- [ ] Every repeat arrives exactly on time: within one sample of the time in section 2, for all 18 combinations.
-- [ ] Each repeat is FEEDBACK times the one before; at 95% the trail lasts but never grows.
-- [ ] TONE at 100% leaves the repeats unfiltered; lower settings darken each repeat more than the last.
-- [ ] STEREO at 0% sends the same repeats to both sides; at 100% they alternate left and right.
-- [ ] Changing TIME or FEEL while playing crossfades to the new spacing with no click and no change of pitch.
-- [ ] No clicks when any control or POWER changes, with live sound.
-- [ ] The delay shares copies like the other linear effects, and five routes with all five effects on stay within 20% of a core.
+- [x] Every repeat arrives exactly on time: within one sample of the time in section 2, for all 18 combinations.
+- [x] Each repeat is FEEDBACK times the one before; at 95% the trail lasts but never grows.
+- [x] TONE at 100% leaves the repeats unfiltered; lower settings darken each repeat more than the last.
+- [x] STEREO at 0% sends the same repeats to both sides; at 100% they alternate left and right.
+- [x] Changing TIME or FEEL while playing crossfades to the new spacing with no click and no change of pitch.
+- [x] No clicks when any control or POWER changes, with live sound.
+- [x] The delay shares copies like the other linear effects, and five routes with all five effects on stay within 20% of a core.
 
 ### Delivery
-- [ ] The delay's page opens from the selector on every page, and its lamp, routes and settings work everywhere.
-- [ ] Every page passes its earlier checks, from disk, with no console errors or network requests, at 60 fps in Chrome.
+- [x] The delay's page opens from the selector on every page, and its lamp, routes and settings work everywhere.
+- [x] Every page passes its earlier checks, from disk, with no console errors or network requests, at 60 fps in Chrome.
 - [ ] Later: the same in Firefox and Safari.
 
 ## 9. Audio

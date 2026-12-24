@@ -1,10 +1,10 @@
 # Audio Effects Rack
 
-Four vintage-style audio effects that run in the browser: a graphic EQ, a tube drive, a tape delay and a spring reverb. Each one looks like a 1U studio rack unit with glowing amber VU meters, and every knob and slider changes the sound you hear. Below them, a sample player mixes up to five loops, and each loop chooses which effects it goes through.
+Five vintage-style audio effects that run in the browser: a graphic EQ, a tube drive, a digital delay, a tape delay and a spring reverb. Each one looks like a 1U studio rack unit with glowing amber VU meters, and every knob and slider changes the sound you hear. Below them, a sample player mixes up to five loops, and each loop chooses which effects it goes through.
 
 **[Try it live](https://audio-effects-rack.vercel.app)**: press a few sample keys and PLAY, light a key's corner lamp to send it through the effect on the page, then turn the knobs. Best in desktop Chrome, with headphones or speakers.
 
-![The Amber Echo tape delay: a dark brown rack panel with eight knobs, a mode lever and two amber VU meters, above the sample player: 24 square keys with four pressed and three corner lamps lit, the effect selector knob with lamps for EQ, DRIVE, ECHO and SPRING, and PLAY, STOP and CLEAR](preview.png)
+![The Amber Echo tape delay: a dark brown rack panel with eight knobs, a mode lever and two amber VU meters, above the sample player: 24 square keys with four pressed and three corner lamps lit, the effect selector knob with lamps for EQ, DRIVE, DELAY, ECHO and SPRING, and PLAY, STOP and CLEAR](preview.png)
 
 ## The effects
 
@@ -15,6 +15,7 @@ Switch between them with the pointer knob on the sample player. The lamp beside 
 | **Slide Rule** | Stereo graphic EQ | 15 band sliders, RANGE, OUT | Bands that widen at small moves and narrow at big ones, as on vintage graphic EQs |
 | **Amber Echo** | Stereo tape delay | IN, TIME, MODE, FEEDBACK, TAPE AGE, TONE, MIX, OUT | Pitch bending as TIME moves, ping-pong echoes, and tape wobble that grows with TAPE AGE |
 | **Hot Bottle** | Stereo tube drive | DRIVE, VOICE, BIAS, LOW CUT, TONE, MIX, OUT | Three voices from warm to fuzz |
+| **Quartz Line** | Stereo digital delay | TIME, FEEL, FEEDBACK, TONE, STEREO, MIX, OUT | Crisp repeats set in notes, always in time with the loops, from centred to full ping-pong |
 | **Long Coil** | Spring reverb | DWELL, DECAY, TANK, DRIP, TONE, MIX, OUT | The "boing" of real springs on drums |
 
 The sample player has 24 keys in three rows: rhythm, bass and guitar, and keys and textures. Eight sounds are made in code; the other sixteen keys wait for recorded loops. Up to five play at once, all in time.
@@ -23,10 +24,10 @@ The sample player has 24 keys in three rows: rhythm, bass and guitar, and keys a
 
 The most involved part of the project is the shared sample player, and how it lets the effects play together.
 
-- **Every effect on every page.** Each page carries the settings and sound code of all four effects, kept identical by a test. An effect set up on its own page keeps playing, with the same settings, while you adjust another.
-- **Routing per sample.** Each sample key has a corner lamp that sends it through the effect on the page. A drum loop can stay dry while a guitar goes through the spring and a bass through the drive, always in the fixed order EQ, drive, echo, spring.
-- **As few copies as sound the same.** A small planner, tested in Node, works out the copies a set of routes needs. Effects that only scale and add the sound (the EQ, the echo, the reverb) are shared by samples whose route after them matches. The drive, which distorts, gets one copy per sample, because mixing before distortion would change the sound.
-- **Nothing runs that isn't heard.** Effects that are off or unrouted are disconnected, and a copy no longer used rings out where it is, then is removed once its tail falls below -60 dB. The worst case, five samples on five different routes through all four effects, uses about 13% of one core on an Apple M4 Pro.
+- **Every effect on every page.** Each page carries the settings and sound code of all five effects, kept identical by a test. An effect set up on its own page keeps playing, with the same settings, while you adjust another.
+- **Routing per sample.** Each sample key has a corner lamp that sends it through the effect on the page. A drum loop can stay dry while a guitar goes through the spring and a bass through the drive, always in the fixed order EQ, drive, digital delay, echo, spring.
+- **As few copies as sound the same.** A small planner, tested in Node, works out the copies a set of routes needs. Effects that only scale and add the sound (the EQ, both delays, the reverb) are shared by samples whose route after them matches. The drive, which distorts, gets one copy per sample, because mixing before distortion would change the sound.
+- **Nothing runs that isn't heard.** Effects that are off or unrouted are disconnected, and a copy no longer used rings out where it is, then is removed once its tail falls below -60 dB. The worst case, five samples on five different routes through all five effects, uses about 13% of one core on an Apple M4 Pro.
 - **No clicks.** Every connection fades in and out, so routes, switches and samples change smoothly while playing. A steady loudness rule (about -24 LUFS per sample, each at 1/sqrt(n) of n) keeps the mix level whether one or five play.
 - **Settings follow you.** Effect settings, routes and the keys that are down are kept between pages and reloads, and pages open in other tabs follow along.
 
@@ -38,7 +39,7 @@ The next version rebuilds the rack on **Svelte** and **WebAssembly**, with more 
 
 | Epic | Goal | Business value |
 |---|---|---|
-| E1. Svelte interface | Break the one-file pages into modules and components, driven by the same settings tables | One copy of every part instead of four; new effects take less code and fewer mistakes; the interface does less work per frame |
+| E1. Svelte interface | Break the one-file pages into modules and components, driven by the same settings tables | One copy of every part instead of five; new effects take less code and fewer mistakes; the interface does less work per frame |
 | E2. WebAssembly sound | Move the sound work written in JavaScript to compiled code | No pauses when a sound is first made, and room for heavier custom effects |
 | E3. More to come | Further technologies, chosen later | To be defined |
 
@@ -57,18 +58,18 @@ The next version rebuilds the rack on **Svelte** and **WebAssembly**, with more 
 
 ### How Svelte breaks up the monolith
 
-Today each effect is one self-contained HTML file: about 3,550 lines and 137 KB, with its styles, logic, sound and interface inline. That keeps every page working when opened from disk with no build step, but it makes the rack a set of four near-identical monoliths. Apart from a handful of lines naming the page's own effect, every page holds the same code, about 14,200 lines in all, and a test fails if the copies drift apart. A fix means changing four files.
+Today each effect is one self-contained HTML file: about 3,750 lines and 147 KB, with its styles, logic, sound and interface inline. That keeps every page working when opened from disk with no build step, but it makes the rack a set of five near-identical monoliths. Apart from a handful of lines naming the page's own effect, every page holds the same code, about 18,800 lines in all, and a test fails if the copies drift apart. A fix means changing five files.
 
 The code is already divided along the lines a modular build needs, so the rebuild can split it rather than rewrite it:
 
 | Today, inside every page | In the Svelte version |
 |---|---|
 | `<script id="core">`: settings tables, scaling, stores, samples, route planning (about 1,000 lines) | Plain JavaScript modules, such as `params.js`, `samples.js` and `routing.js`, imported by the components and by the tests directly |
-| `<script id="audio">`: the player, router and each effect's sound (about 700 lines) | One module per effect (`eq.js`, `drive.js`, `echo.js`, `spring.js`) plus `player.js` and `router.js`, with the WebAssembly code (E2) behind the same interface |
+| `<script id="audio">`: the player, router and each effect's sound (about 700 lines) | One module per effect (`eq.js`, `drive.js`, `delay.js`, `echo.js`, `spring.js`) plus `player.js` and `router.js`, with the WebAssembly code (E2) behind the same interface |
 | `<script id="ui">`: `createKnob`, `createSlider`, `createMeter` and the others (about 1,100 lines) | Svelte components: `Knob`, `Slider`, `Lever`, `Meter`, `SampleKeys`, `Selector`, with styles scoped to each |
 | A hand-written panel in each page's markup | One `EffectUnit` component that lays out any effect from its settings table, so a new effect is mostly a table and a sound module |
 | `createStore`, `keepDrawn` and the frame loop | Svelte stores; components redraw only what changed, and the meters keep their own animation loop |
-| Four pages kept identical by a test | One source; the build writes each page, and can still emit single files that open from disk |
+| Five pages kept identical by a test | One source; the build writes each page, and can still emit single files that open from disk |
 
 The rules that make the current code work carry over unchanged: one-way flow from input to store to sound and drawing, sound code that never touches the page, and effects with one input and one output.
 
@@ -87,6 +88,7 @@ Most of the sound already runs in the browser's own audio nodes (the EQ's filter
 - **Real-time audio that doesn't click.** Every change is smoothed and scheduled slightly ahead. The drive runs at 4x oversampling, with its clean path delayed to match. A limiter keeps the output below -1 dBFS at any setting.
 - **Meters that behave like real ones.** The VU needles follow the actual sound with VU timing, and peak lamps hold for 500 ms.
 - **Smooth at 60 fps.** All drawing happens in one animation loop. Moving parts change only by `transform` or opacity, and nothing measures the layout during a drag.
+- **A delay that is exactly on time.** Quartz Line sets its time in notes at the loops' tempo. Changing it crossfades between two delay lines that hold the same sound, so the repeats never bend in pitch. Chrome adds one 128-sample block to any feedback loop; the delay allows for it, and the tests check that every repeat of all 18 note lengths lands within one sample.
 - **A slider built for the rack.** The EQ's sliders follow the pointer along their slot, stick briefly at 0 like a notched fader, and keep their positions when RANGE halves their strength.
 - **Accessible.** Every control works by mouse, touch and keyboard, with visible focus, ARIA roles that announce values, and a reduced-motion mode. Groups of controls, like the 15 sliders and the 24 keys, are one tab stop each, with arrow keys inside.
 - **Clear structure.** Each page has three scripts: pure logic (`core`), sound (`audio`) and page code (`ui`). Changes flow one way: input, then store, then sound and drawing.
@@ -101,7 +103,7 @@ To run the tests, use Node 20 or later:
 node --test tests/*.test.mjs
 ```
 
-There are 62 tests. They load the `core` script out of each HTML page and run it in Node, so they check the code the page actually uses. One test checks that the code shared between the pages is identical in every copy.
+There are 70 tests. They load the `core` script out of each HTML page and run it in Node, so they check the code the page actually uses. One test checks that the code shared between the pages is identical in every copy.
 
 ## Project layout
 
@@ -110,6 +112,7 @@ index.html            Amber Echo, the tape delay
 tube-drive.html       Hot Bottle, the tube drive
 spring-reverb.html    Long Coil, the spring reverb
 graphic-eq.html       Slide Rule, the graphic EQ
+digital-delay.html    Quartz Line, the digital delay
 docs/                 a spec, a phased plan and rules for each effect
 tests/                logic tests, one file per effect plus the shared-code check
 vercel.json           publishes only the pages and the preview image
@@ -127,7 +130,7 @@ This is a proof of concept. It is built and tested in desktop Chrome; Firefox an
 
 Coming next for this version, in this order:
 
-1. Two more effects: a clean digital delay and a digitizer.
+1. One more effect: a digitizer.
 2. Presets saved to a Neo4j graph database through a GraphQL endpoint, served by a Vercel serverless function.
 3. Recorded loops for the sixteen sample keys that are still waiting.
 
