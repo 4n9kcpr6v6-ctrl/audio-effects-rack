@@ -38,7 +38,7 @@ The next version rebuilds the rack on **Svelte** and **WebAssembly**, with more 
 
 | Epic | Goal | Business value |
 |---|---|---|
-| E1. Svelte interface | Build every control as a reusable component, driven by the same settings tables | New effects take less code and fewer mistakes; the interface does less work per frame |
+| E1. Svelte interface | Break the one-file pages into modules and components, driven by the same settings tables | One copy of every part instead of four; new effects take less code and fewer mistakes; the interface does less work per frame |
 | E2. WebAssembly sound | Move the sound work written in JavaScript to compiled code | No pauses when a sound is first made, and room for heavier custom effects |
 | E3. More to come | Further technologies, chosen later | To be defined |
 
@@ -46,13 +46,31 @@ The next version rebuilds the rack on **Svelte** and **WebAssembly**, with more 
 
 | ID | User story | Acceptance criteria | Priority | Depends on |
 |---|---|---|---|---|
-| R1.1 | As a developer, I want each control type (knob, slider, lever, lamp, meter, sample key) to be one Svelte component, generated from the effect's settings table, so that adding an effect needs no hand-written markup | One component per control type; every page built from them; every current logic and browser check passes | Must | - |
+| R1.0 | As a developer, I want every shared part to exist once, as its own module, so that a fix is made in one place | The logic, sound and interface code each live in their own files, imported by every page; no code is copied between pages, and the shared-code test is no longer needed | Must | - |
+| R1.1 | As a developer, I want each control type (knob, slider, lever, lamp, meter, sample key) to be one Svelte component, generated from the effect's settings table, so that adding an effect needs no hand-written markup | One component per control type; every page built from them; every current logic and browser check passes | Must | R1.0 |
 | R1.2 | As a listener, I want the interface to stay smooth while sound plays, so that dragging never interrupts the audio | 60 fps while dragging in the worst case (five routes, every effect on); no more than one update per control per frame | Must | R1.1 |
 | R1.3 | As a visitor, I want the pages to keep working as they do today, so that nothing is lost in the rebuild | Each page still opens from disk, makes no network requests except presets, and is no slower to load | Must | R1.1 |
 | R2.1 | As a listener, I want a sample to start the moment I press its key, so that the mix stays in time | Generating a sample takes under 20 ms (today up to 107 ms, for PAD) and never blocks the page | Must | - |
 | R2.2 | As a listener, I want the digitizer to run without dropouts, so that a lo-fi sound never stutters | BIT DUST runs in an AudioWorklet on compiled code, with no garbage collection while playing; at most 1% of a core per copy | Should | R2.1 |
 | R2.3 | As a listener on a slower computer, I want the drive to cost less, so that big mixes still play | The drive runs only its selected voice in a custom processor; its share of the worst case drops by at least half (today 1.7% of a core per copy) | Could | R2.2 |
 | R2.4 | As a developer, I want the spring tanks prepared off the page's thread, so that switching TANK never drops a frame | Preparing a tank (today about 30 ms) happens in a worker or in compiled code, with no frame over 17 ms | Could | R2.1 |
+
+### How Svelte breaks up the monolith
+
+Today each effect is one self-contained HTML file: about 3,550 lines and 137 KB, with its styles, logic, sound and interface inline. That keeps every page working when opened from disk with no build step, but it makes the rack a set of four near-identical monoliths. Apart from a handful of lines naming the page's own effect, every page holds the same code, about 14,200 lines in all, and a test fails if the copies drift apart. A fix means changing four files.
+
+The code is already divided along the lines a modular build needs, so the rebuild can split it rather than rewrite it:
+
+| Today, inside every page | In the Svelte version |
+|---|---|
+| `<script id="core">`: settings tables, scaling, stores, samples, route planning (about 1,000 lines) | Plain JavaScript modules, such as `params.js`, `samples.js` and `routing.js`, imported by the components and by the tests directly |
+| `<script id="audio">`: the player, router and each effect's sound (about 700 lines) | One module per effect (`eq.js`, `drive.js`, `echo.js`, `spring.js`) plus `player.js` and `router.js`, with the WebAssembly code (E2) behind the same interface |
+| `<script id="ui">`: `createKnob`, `createSlider`, `createMeter` and the others (about 1,100 lines) | Svelte components: `Knob`, `Slider`, `Lever`, `Meter`, `SampleKeys`, `Selector`, with styles scoped to each |
+| A hand-written panel in each page's markup | One `EffectUnit` component that lays out any effect from its settings table, so a new effect is mostly a table and a sound module |
+| `createStore`, `keepDrawn` and the frame loop | Svelte stores; components redraw only what changed, and the meters keep their own animation loop |
+| Four pages kept identical by a test | One source; the build writes each page, and can still emit single files that open from disk |
+
+The rules that make the current code work carry over unchanged: one-way flow from input to store to sound and drawing, sound code that never touches the page, and effects with one input and one output.
 
 ### How Svelte and WebAssembly change the audio's efficiency
 
