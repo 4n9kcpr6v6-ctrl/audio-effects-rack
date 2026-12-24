@@ -1114,9 +1114,24 @@ const Core = (() => {
 
   // ---- Digital delay settings (digital delay spec section 9) ---------------
 
-  // Phase 1: OUT only. The repeats' settings come in phase 2.
-  function digitalDelaySettings(store) {
-    return { outputGain: gain(store.get('output')) };
+  const TONE_DARKEST = 1500; // Hz: the high cut at TONE 0%
+
+  // TONE runs logarithmically from 1.5 kHz up to half the sample rate, where the filter
+  // passes everything unchanged. STEREO sets how much of each repeat starts on the left: the
+  // loop swaps sides on every pass, so at 100% they alternate, and at 0% both sides are equal.
+  function digitalDelaySettings(store, sampleRate = 48000) {
+    const blend = store.get('mix') / 100 * Math.PI / 2;
+    const side = (1 - store.get('stereo') / 100) * Math.PI / 4;
+    return {
+      seconds: delaySeconds(store.get('time'), store.get('feel')),
+      feedback: store.get('feedback') / 100,
+      toneHz: TONE_DARKEST * (sampleRate / 2 / TONE_DARKEST) ** (store.get('tone') / 100),
+      leftGain: Math.cos(side),
+      rightGain: Math.sin(side),
+      dryGain: Math.cos(blend),
+      wetGain: Math.sin(blend),
+      outputGain: gain(store.get('output')),
+    };
   }
 
   // ---- Delay settings (spec section 9) ------------------------------------
@@ -2487,20 +2502,105 @@ const Sound = (() => {
 
   // ---- The digital delay --------------------------------------------------
 
-  // Phase 1 of the digital delay's plan: the sound passes through clean, at OUT. The repeats
-  // come in phase 2.
+  const NOTE_FADE = 0.04;     // seconds to cross from one delay time to the next
+  const LONGEST_NOTE = 4;     // seconds of delay memory: more than a dotted bar (3.75 s)
+  const LOOP_BLOCK = 128;     // samples Chrome adds to a sound that feeds back into itself
+
+  // Digital delay spec section 9. The input, summed to mono, enters the loop on one or both
+  // sides (STEREO), passes TONE, and is read by two delay lines that hold the same sound. Only
+  // one is heard; a new TIME or FEEL is set on the silent one and the sound crosses to it, so
+  // the repeats keep their pitch. Each pass swaps left and right and goes back in at FEEDBACK.
+  // Delays, filters and gains only, so it stays linear and samples can share a copy.
   function createDigitalDelayAudio(context, store) {
-    const input = new GainNode(context, { channelCount: 2, channelCountMode: 'explicit' });
-    const level = new GainNode(context, { gain: Core.digitalDelaySettings(store).outputGain });
+    let settings = Core.digitalDelaySettings(store, context.sampleRate);
+    // The loop takes one block longer than its delay lines, so they are a block short, and
+    // the input waits that block before going in: every repeat then lands exactly on time.
+    const block = LOOP_BLOCK / context.sampleRate;
+    const lineTime = (seconds) => seconds - block;
+    const stereo = { channelCount: 2, channelCountMode: 'explicit' };
+    const input = new GainNode(context, stereo);
+    const mono = new GainNode(context, { channelCount: 1, channelCountMode: 'explicit' });
+    const toLeft = new GainNode(context, { gain: settings.leftGain });
+    const toRight = new GainNode(context, { gain: settings.rightGain });
+    const entry = new ChannelMergerNode(context, { numberOfInputs: 2 });
+    const wait = new DelayNode(context, { ...stereo, maxDelayTime: block, delayTime: block });
+    const loop = new GainNode(context, stereo);
+    const tone = new BiquadFilterNode(context, { ...stereo, type: 'lowpass', frequency: settings.toneHz, Q: FLAT });
+    const lines = [0, 1].map((i) => new DelayNode(context, { ...stereo, maxDelayTime: LONGEST_NOTE, delayTime: lineTime(settings.seconds) }));
+    const heard = [1, 0].map((g) => new GainNode(context, { gain: g }));
+    const repeats = new GainNode(context, stereo);
+    const split = new ChannelSplitterNode(context, { numberOfOutputs: 2 });
+    const swapped = new ChannelMergerNode(context, { numberOfInputs: 2 });
+    const feedback = new GainNode(context, { gain: settings.feedback });
+    const wet = new GainNode(context, { gain: settings.wetGain });
+    const dry = new GainNode(context, { gain: settings.dryGain });
+    const level = new GainNode(context, { gain: settings.outputGain });
     const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
-    input.connect(level).connect(output);
+
+    input.connect(mono);
+    mono.connect(toLeft).connect(entry, 0, 0);
+    mono.connect(toRight).connect(entry, 0, 1);
+    entry.connect(wait).connect(loop).connect(tone);
+    lines.forEach((line, i) => tone.connect(line).connect(heard[i]).connect(repeats));
+    repeats.connect(split);
+    split.connect(swapped, 0, 1);
+    split.connect(swapped, 1, 0);
+    swapped.connect(feedback).connect(loop);
+    repeats.connect(wet).connect(level);
+    input.connect(dry).connect(level);
+    level.connect(output);
+
+    // Crossing to a new time. A change during a crossing waits for it to end, then goes
+    // straight to the latest time.
+    let current = 0;
+    let heardSeconds = settings.seconds;
+    let crossingUntil = 0; // context time
+    let waiting = null;
+    function crossTo(seconds) {
+      clearTimeout(waiting);
+      waiting = null;
+      const now = context.currentTime;
+      if (now < crossingUntil) {
+        waiting = setTimeout(() => crossTo(Core.digitalDelaySettings(store, context.sampleRate).seconds),
+          (crossingUntil - now) * 1000 + 5);
+        return;
+      }
+      if (seconds === heardSeconds) return;
+      const next = 1 - current;
+      const start = now + LEAD;
+      lines[next].delayTime.setValueAtTime(lineTime(seconds), start);
+      heard[next].gain.setValueAtTime(0, start);
+      heard[next].gain.linearRampToValueAtTime(1, start + NOTE_FADE);
+      heard[current].gain.setValueAtTime(1, start);
+      heard[current].gain.linearRampToValueAtTime(0, start + NOTE_FADE);
+      current = next;
+      heardSeconds = seconds;
+      crossingUntil = start + NOTE_FADE;
+    }
 
     const stopFollowing = store.subscribe((id) => {
-      if (id === 'power') glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
-      if (id === 'output') glide(context, level.gain, Core.digitalDelaySettings(store).outputGain);
+      if (id === 'power') {
+        glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
+        return;
+      }
+      const previous = settings;
+      settings = Core.digitalDelaySettings(store, context.sampleRate);
+      if (settings.seconds !== previous.seconds) crossTo(settings.seconds);
+      glide(context, feedback.gain, settings.feedback);
+      glide(context, tone.frequency, settings.toneHz, FILTER_GLIDE);
+      glide(context, toLeft.gain, settings.leftGain);
+      glide(context, toRight.gain, settings.rightGain);
+      glide(context, wet.gain, settings.wetGain);
+      glide(context, dry.gain, settings.dryGain);
+      glide(context, level.gain, settings.outputGain);
     });
 
-    return { input, output, close: stopFollowing };
+    function close() {
+      stopFollowing();
+      clearTimeout(waiting);
+    }
+
+    return { input, output, close };
   }
 
   // ---- Exports ------------------------------------------------------------

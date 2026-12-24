@@ -10,7 +10,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Kept settings complete; presets come at step 7 of the roadmap |
 | 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Phases 1-4 complete; phase 5 waits for the provided samples |
 | SLIDE RULE, graphic EQ | `graphic-eq.html` | `docs/graphic-eq/` | Complete (step 4) |
-| QUARTZ LINE, digital delay | `digital-delay.html` | `docs/digital-delay/` | Phase 1 built, in review (step 5) |
+| QUARTZ LINE, digital delay | `digital-delay.html` | `docs/digital-delay/` | Phases 1-2 built; the sound in review (step 5) |
 | BIT DUST | new page | `docs/new-effects/notes.md` | Designed; spec written when it starts |
 
 - `docs/roadmap.md`: the order in which the planned work is built.

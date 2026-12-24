@@ -1,6 +1,6 @@
 # Stereo Digital Delay: Specification
 
-Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); phase 1 built, in review. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
+Status: approved on 2026-12-24, written from the step 5 interview (`docs/new-effects/notes.md`); phases 1 and 2 built; phase 2 in review. Product name: **QUARTZ LINE**, subtitle **DIGITAL DELAY**, selector label **DELAY**.
 
 ## 1. Overview
 
@@ -137,5 +137,6 @@ Signal path: the input splits into the dry sound and the delay. The delay's repe
 | POWER | Off passes the sound through unchanged, as on every effect |
 
 - **Changing the time:** two read-outs follow the same recorded sound. When TIME or FEEL changes, the idle one is set to the new time and the output crossfades to it over about 40 ms. The repeats carry on at the new spacing with no pitch bend, in contrast with Amber Echo's tape glide.
+- **On time in a loop:** Chrome adds one processing block (128 samples, 2.7 ms at 48 kHz) to any sound that feeds back into itself, so later repeats came late. The delay lines are one block shorter than the note, and the input waits one block before entering the loop, so every repeat lands within a sample of its time. Check this when Firefox and Safari are tested: if they add no block, the compensation must follow the browser.
 - **Exact and clean:** no saturation, wobble or noise. It is linear, so samples share a copy whenever the rest of their route matches (section 9 of `docs/sample-player/spec.md`): at most four copies, one for each route through Amber Echo and the spring after it.
 - Other changes glide with the rack's smoothing rules, and never click.

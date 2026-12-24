@@ -64,3 +64,32 @@ test('a kept TIME from an older or edited setting still names a note', () => {
   assert.equal(formatNote(9, 'straight'), formatNote(5, 'straight'));
   assert.equal(formatNote(1, 'nonsense'), formatNote(1, 'straight'));
 });
+
+test('the sound settings follow the controls (section 9)', () => {
+  const store = Core.createStore(PARAMS);
+  let s = Core.digitalDelaySettings(store, 48000);
+  assert.equal(s.seconds, 0.46875);
+  assert.equal(s.feedback, 0.35);
+  assert.equal(s.toneHz, 24000); // TONE 100%: half the sample rate, where nothing is filtered
+  store.set('tone', 0);
+  assert.equal(Core.digitalDelaySettings(store, 48000).toneHz, 1500);
+  store.set('tone', 50);
+  assert.ok(Math.abs(Core.digitalDelaySettings(store, 48000).toneHz - 6000) < 1e-9); // logarithmic
+  store.set('stereo', 0);
+  s = Core.digitalDelaySettings(store);
+  assert.ok(Math.abs(s.leftGain - s.rightGain) < 1e-12); // centred
+  store.set('stereo', 100);
+  s = Core.digitalDelaySettings(store);
+  assert.deepEqual([s.leftGain, Math.round(s.rightGain * 1e12)], [1, 0]); // all on the left first
+  for (const stereo of [0, 25, 50, 100]) {
+    store.set('stereo', stereo);
+    s = Core.digitalDelaySettings(store);
+    assert.ok(Math.abs(s.leftGain ** 2 + s.rightGain ** 2 - 1) < 1e-12, 'equal power');
+  }
+  store.set('mix', 0);
+  assert.deepEqual([Core.digitalDelaySettings(store).dryGain, Core.digitalDelaySettings(store).wetGain], [1, 0]);
+  store.set('feedback', 200);
+  assert.equal(Core.digitalDelaySettings(store).feedback, 0.95);
+  store.set('time', 5);
+  assert.equal(Core.digitalDelaySettings(store).seconds, 3.75);
+});
