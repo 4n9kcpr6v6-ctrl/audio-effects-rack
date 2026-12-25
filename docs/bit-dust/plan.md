@@ -17,12 +17,12 @@ audio01/
 
 ## Phases
 
-### Phase 1: Panel and controls (built, in review)
+### Phase 1: Panel and controls (complete)
 - **Build:** `bit-dust.html` from the shared parts, with `EFFECT_PARAMS.bits`, RATE's relative steps and kHz readout in the shared helpers, the zones and lettering, and all seven knobs. The selector's BITS position becomes a link on every page. The sound still passes through clean.
 - **Test:** parameter tests (ranges, RATE's steps, readouts and typing), the shared-code test over six pages, every input on every knob, screenshots at 700, 1000 and 2000 px, and accessibility.
 - **Your review:** the name, the layout and how RATE feels to turn.
 
-### Phase 2: The digitizer
+### Phase 2: The digitizer (built, in review)
 - **Build:** `createDigitizer` in `core` (noise and gate, sample-and-hold, bits, filter), the worklet built from it, `bitDustSettings` and `createBitDustAudio` with MIX, OUT and POWER, in every page and one copy per sample in the router. RANDOM is still inactive.
 - **Test:** in Node: transparency at 16 bits and 48 kHz, the error per bit, folding and FILTER's attenuation, the hiss level and gate times. In Chrome: the same through the real worklet, no clicks with live sound, loading from disk with no network request, and worst-case load with six effects.
 - **Your review:** play every sample through it and sweep BITS and RATE. Expect a round of adjustment by ear.
@@ -41,7 +41,7 @@ audio01/
 
 | Risk | Response |
 |---|---|
-| An AudioWorklet module will not load from disk | Build it from a `Blob` URL made in the page, and test from `file://` first, in phase 2 |
+| An AudioWorklet module will not load from disk | A `Blob` URL failed from `file://` in phase 2 (no origin); a `data:` URL made in the page works |
 | The worklet adds latency or a gap when a copy starts | Copies pass the dry sound until the module is ready, then fade in; measure the start in phase 2 |
 | Five JavaScript worklets cost too much | Measure in phase 2; keep the inner loop free of allocation; the limit is 25% of a core with all six effects |
 | Glitches click | Every glitch edge has a 2 ms fade; a test looks for steps larger than the music's own |

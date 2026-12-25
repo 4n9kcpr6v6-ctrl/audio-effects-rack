@@ -1,6 +1,6 @@
 # Digitizer: Specification
 
-Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); phase 1 built, in review. Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
+Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); phases 1 and 2 built; phase 2 in review. Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
 
 ## 1. Overview
 
@@ -17,7 +17,7 @@ It is a separate page, `bit-dust.html`, made like the others. Section numbers ma
 A DRIVE control (Hot Bottle comes just before it), an animated window or display (only the VU meters light up), separate random behaviour per side (decided in the interview), tempo-synced glitches, plugin formats and a phone layout.
 
 ### Technical constraints
-As for the other pages. The digitizer cannot be built from Web Audio's own nodes, so it runs in an **AudioWorklet** written in plain JavaScript. Its module is made from code inside the page (a `Blob` URL), so the page still opens from disk and makes no network requests. Its sample-by-sample code lives in the `core` script, so the tests run it in Node; the worklet is built from that same code. This processor is what a WebAssembly version would replace later (requirement R2.2 in the README).
+As for the other pages. The digitizer cannot be built from Web Audio's own nodes, so it runs in an **AudioWorklet** written in plain JavaScript. Its module is made from code inside the page (a `data:` URL), so the page still opens from disk and makes no network requests. A `Blob` URL was planned, but Chrome refuses one from a page opened from disk, which has no origin (found in phase 2). Its sample-by-sample code lives in the `core` script, so the tests run it in Node; the worklet is built from that same code. This processor is what a WebAssembly version would replace later (requirement R2.2 in the README).
 
 ## 2. Parameters
 
@@ -117,7 +117,7 @@ Signal path: input, then the processor (noise, sample-and-hold at RATE, bits, fi
 |---|---|
 | BITS | Each sample is rounded to `2^bits` levels across the full scale. Fewer bits add grainy noise that follows the music; at 1-3 bits it becomes a buzzy square-like tone |
 | RATE | The sound is held at RATE samples a second, with no smoothing between them. Tones above half the rate fold back as metallic, inharmonic tones |
-| FILTER | Blends the raw held sound with the same sound through a steep low-pass (24 dB per octave) at 45% of RATE, at most 20 kHz. 0% raw, 100% smooth |
+| FILTER | Blends the raw sound with a filtered one, at both ends of the hold: before it, a 48 dB-per-octave low-pass keeps what is above half the rate from folding back; after it, a 24 dB-per-octave low-pass smooths the steps. Both are at 45% of RATE, at most 20 kHz, and fade out as RATE nears the sample rate. 0% raw, 100% smooth. (Changed in phase 2: a filter only after the hold cannot remove folded tones, which land below it.) |
 | NOISE | Converter hiss added before rounding, from -66 dBFS at 1% to -30 dBFS at 100% (off at 0%). A gate follows the input and fades the hiss out within 300 ms of silence, and back in within 5 ms |
 | RANDOM | Up to 33%: the rate wanders slowly, by up to a third of an octave. Above 33%, short glitches are added, more often as it rises, up to about two a second at 100%: dropouts (20-80 ms of silence), stutters (a 30-120 ms piece repeated two to four times), flickering bits (up to four bits fewer for 50-200 ms) and noise bursts. Every glitch starts and ends with a 2 ms fade |
 | MIX | Dry and digitized, with the same equal-power blend as the other units. At the default of 100% only the digitized sound is heard |
