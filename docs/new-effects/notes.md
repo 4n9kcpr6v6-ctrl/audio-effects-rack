@@ -57,6 +57,8 @@ Decided in the step 4 interview (2026-12-24):
 - Sliders have the knobs' extras: double-click returns to 0, and Enter or clicking the readout opens it for typing a value.
 
 ## Digitizer (agreed so far)
+The spec is now `docs/bit-dust/spec.md`, which wins where it differs from these notes.
+
 The lo-fi sound of early samplers and game consoles: fewer bits (grainy noise), a lower sample rate (stair-steps and metallic folded-back tones), filtering, hiss with a gate, and randomness.
 
 | Control | Does |
@@ -71,6 +73,13 @@ The lo-fi sound of early samplers and game consoles: fewer bits (grainy noise), 
 
 - Seven controls, chosen when a 70 px window was planned. A separate DRIVE was dropped because Hot Bottle comes just before the digitizer in the chain. The controls now span x = 150-720 like the other effects, meters 720-960: the large BITS knob in a 90 px zone and six small knobs in 80 px zones.
 - No particle box: on 2026-12-24 the user removed the animated windows from every effect, and this one goes with them. The meters are the lit element. When its spec is written, decide whether the freed room should bring back a control, such as the dropped DRIVE.
+
+Decided in the step 6 interview (2026-12-24):
+- BITS turns smoothly, including in-between depths such as 7.5 bits; its readout shows one decimal, such as `7.5 bit`.
+- FILTER follows RATE: 0% leaves the stair-steps raw, 100% smooths them with a low-pass just under the current sample rate.
+- The random behaviours are the same on both sides, like one broken converter.
+- Defaults, a classic sampler: BITS 12, RATE 22 kHz, FILTER 50%, NOISE 20%, RANDOM 0%, MIX 100%, OUT 0 dB.
+- The seven controls stay: the 90 px BITS zone and six 80 px zones already fill x = 150-720, so there is no freed room for a DRIVE.
 
 ## Still open
 - Nothing for the three effects themselves. Exact positions and sizes go in each spec.

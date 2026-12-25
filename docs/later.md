@@ -30,3 +30,12 @@ Noted on 2026-12-23, for some time later: build something like this rack in Svel
 
 ## A walkthrough for first visits
 Noted on 2026-12-24 at the user's request. Every sample starts dry, so a first-time visitor hears no effect until they find a key's corner lamp. A short walkthrough of toast hints could guide a first visit, such as "Press a sample key", "Press PLAY" and "Light a corner lamp to hear the effect". Nothing is decided yet: interview the user before writing a spec. Things to settle include when it appears, how it is dismissed and remembered, keyboard and screen reader behaviour, and the rack's rule that only meters and lamps light up.
+
+## Sample player layout update (next, after step 6)
+Asked for on 2026-12-24, to be built on its own branch once BIT DUST is accepted; the player's spec (`docs/sample-player/spec.md`, section 3) is updated first.
+- The SAMPLE PLAYER title moves above the effect selector knob.
+- The "n OF 5" count goes from the panel. Screen readers still hear each change, such as "3 of 5 samples".
+- The sample keys move left, into the room the title used.
+- PLAY, STOP and CLEAR become one recessed strip under the VU meters, exactly as wide (x 720-960), with three icons side by side like a tape deck's transport: play, stop, and eject for CLEAR. They should read as an area with icons, not as three buttons.
+- A small amber lamp beside the play icon still lights while playing; the icons themselves do not light.
+- The selector knob and its names move to fit between the keys and the strip.

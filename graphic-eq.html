@@ -779,6 +779,24 @@ const Core = (() => {
   // Every effect's settings, by effect ID. Each page shows one of them as PARAMS; the others
   // are still needed, because every effect that is on plays on every page.
   const EFFECT_PARAMS = {
+    bits: {
+      power: { type: 'switch', label: 'POWER', default: true },
+      bits: {
+        type: 'knob', label: 'BITS', min: 1, max: 16, default: 12, step: 0.5, fineStep: 0.1,
+        taper: 'linear', unit: 'bit', spokenUnit: 'bits', ticks: [1, 4, 8, 12, 16], majorTick: null,
+      },
+      // RATE's steps are a share of its value: 1% by wheel and keys, 0.2% with Shift.
+      rate: {
+        type: 'knob', label: 'RATE', min: 500, max: 48000, default: 22000, step: 0.01, fineStep: 0.002,
+        relative: true, taper: 'log', unit: 'Hz', spokenUnit: 'hertz',
+        ticks: [500, 1000, 2000, 5000, 10000, 20000, 48000], majorTick: null,
+      },
+      filter: percent('FILTER', 50),
+      noise: percent('NOISE', 20),
+      random: percent('RANDOM', 0),
+      mix: percent('MIX', 100),
+      output: decibels('OUT'),
+    },
     delay: {
       power: { type: 'switch', label: 'POWER', default: true },
       time: {
@@ -899,19 +917,34 @@ const Core = (() => {
   const dialPosition = (param, value) =>
     toPosition({ ...param, max: param.dialMax ?? param.max }, value);
 
+  // Three significant figures, such as 22 000, 4410 or 512: for a parameter whose steps are
+  // a share of its value (digitizer spec section 2).
+  const threeFigures = (x) => Number(x.toPrecision(3));
+
   // Rounds to a multiple of the step. Used for drags and typed values.
   function quantize(param, value, fine = false) {
+    if (param.relative) return clamp(threeFigures(value), param.min, param.max);
     const step = fine ? param.fineStep : param.step;
     return clamp(tidy(Math.round(value / step) * step), param.min, param.max);
   }
 
   // Adds whole steps without snapping to a multiple first. Used for wheel and keys.
   function stepBy(param, value, count, fine = false) {
+    if (param.relative) {
+      const ratio = 1 + (fine ? param.fineStep : param.step);
+      return clamp(Number((value * ratio ** count).toFixed(2)), param.min, param.max);
+    }
     const step = fine ? param.fineStep : param.step;
     return clamp(tidy(value + count * step), param.min, param.max);
   }
 
   function format(param, value) {
+    if (param.relative) { // 22.0 kHz, 4.41 kHz, 500 Hz
+      if (value >= 9995) return `${(value / 1000).toFixed(1)} kHz`;
+      if (value >= 999.5) return `${(value / 1000).toFixed(2)} kHz`;
+      return `${Math.round(value)} Hz`;
+    }
+    if (param.unit === 'bit') return `${value.toFixed(1)} bit`;
     const v = tidy(value);
     if (param.unit === 'dB') return `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1)} dB`;
     if (param.unit === '%') return `${v}%`;
@@ -919,10 +952,20 @@ const Core = (() => {
     return `${Math.round(v)} ${param.unit}`;
   }
 
-  const speak = (param, value) => `${tidy(value)} ${param.spokenUnit}`;
+  function speak(param, value) {
+    if (param.relative && value >= 1000) return `${threeFigures(value / 1000)} kilohertz`;
+    if (param.relative) return `${Math.round(value)} hertz`;
+    return `${tidy(value)} ${param.spokenUnit}`;
+  }
 
   // Returns a usable value, or null if the text is not a number in this unit.
   function parse(param, text) {
+    if (param.relative) { // 8k, 8 kHz, 8000 or 8000 Hz
+      const hz = /^(\d+\.?\d*|\.\d+)\s*(k|khz|hz)?$/i.exec(text.trim());
+      if (!hz) return null;
+      const kilo = hz[2] && hz[2].toLowerCase().startsWith('k');
+      return quantize(param, Number(hz[1]) * (kilo ? 1000 : 1));
+    }
     const match = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-z%]*)$/i.exec(
       text.trim().replace('\u2212', '-'));
     if (!match) return null;
@@ -1106,6 +1149,202 @@ const Core = (() => {
     }
 
     return { advance, fall };
+  }
+
+  // ---- Digitizer settings (digitizer spec section 9) -----------------------
+
+  // NOISE runs from -66 dBFS at 1% to -30 dBFS at 100%, and is off at 0%.
+  const noiseLevel = (percent) => (percent > 0 ? gain(-66 + 36 * (percent - 1) / 99) : 0);
+
+  function bitDustSettings(store) {
+    const blend = store.get('mix') / 100 * Math.PI / 2;
+    return {
+      bits: store.get('bits'),
+      rate: store.get('rate'),
+      filter: store.get('filter') / 100,
+      noise: noiseLevel(store.get('noise')),
+      random: store.get('random') / 100,
+      dryGain: Math.cos(blend),
+      wetGain: Math.sin(blend),
+      outputGain: gain(store.get('output')),
+    };
+  }
+
+  // The digitizer, sample by sample (digitizer spec section 9): hiss with a gate, then
+  // sample-and-hold at RATE, rounding to BITS, and FILTER's blend with a steep low-pass. It
+  // uses nothing from outside itself, because the page's AudioWorklet is built from its source
+  // text; the tests run it here. One digitizer handles both sides, so they always act together.
+  function createDigitizer(sampleRate, seed = 1) {
+    // Seeded random numbers (mulberry32), so the tests can render a known sequence.
+    let state = seed >>> 0;
+    function random() {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    const perSecond = (seconds) => Math.exp(-1 / (seconds * sampleRate)); // one-pole coefficient
+
+    // The gate follows the input: open in a few ms, closed well within 300 ms of silence.
+    const GATE_OPEN = 0.00316;            // -50 dBFS
+    const follow = perSecond(0.01);
+    const opening = perSecond(0.0015);
+    const closing = perSecond(0.02);
+    let envelope = 0;
+    let gate = 0;
+
+    // Sample-and-hold: a phase that wraps at RATE.
+    let phase = 1;
+    let heldLeft = 0;
+    let heldRight = 0;
+
+    // Butterworth low-passes built from biquads: before the hold, 8th order (48 dB per octave)
+    // so that little above half the rate gets in to fold back; after it, 4th order (24 dB per
+    // octave) to smooth the steps. Each side has its own memory.
+    const BEFORE = [0.5098, 0.6013, 0.9000, 2.5629];
+    const AFTER = [0.5412, 1.3066];
+    const sections = [...BEFORE, ...AFTER].map((q) => ({ q, c: new Float64Array(5), m: [new Float64Array(4), new Float64Array(4)] }));
+    const before = sections.slice(0, BEFORE.length);
+    const after = sections.slice(BEFORE.length);
+    let filterHz = 0;
+    function setFilter(hz) {
+      filterHz = hz;
+      const w = 2 * Math.PI * hz / sampleRate;
+      for (const { q, c } of sections) {
+        const alpha = Math.sin(w) / (2 * q);
+        const a0 = 1 + alpha;
+        c[0] = (1 - Math.cos(w)) / 2 / a0; // b0, and b2
+        c[1] = (1 - Math.cos(w)) / a0;     // b1
+        c[2] = c[0];
+        c[3] = -2 * Math.cos(w) / a0;      // a1
+        c[4] = (1 - alpha) / a0;           // a2
+      }
+    }
+    function lowpass(x, chain, side) {
+      let y = x;
+      for (const { c, m: memories } of chain) {
+        const m = memories[side]; // x1, x2, y1, y2
+        const out = c[0] * y + c[1] * m[0] + c[2] * m[1] - c[3] * m[2] - c[4] * m[3];
+        m[1] = m[0]; m[0] = y; m[3] = m[2]; m[2] = out;
+        y = out;
+      }
+      return y;
+    }
+
+    // RANDOM (digitizer spec section 9). Up to a third of the way, only the rate wanders, by
+    // up to a third of an octave. Beyond that, glitches come more often, up to about two a
+    // second: dropouts, stutters, flickering bits and noise bursts. Every glitch starts and
+    // ends with a short fade, so none clicks. The counts in `stats` are for the tests.
+    const FADE = Math.round(0.002 * sampleRate);
+    const between = (low, high) => low + (high - low) * random();
+    const samples = (seconds) => Math.round(seconds * sampleRate);
+    const stats = { dropout: 0, stutter: 0, flicker: 0, burst: 0, slowest: 1, fastest: 1, playing: null };
+    let wander = 0;         // -1 to 1, gliding towards `wanderTarget`
+    let wanderTarget = 0;
+    let wanderLeft = 0;     // samples until a new target
+    const wanderGlide = perSecond(0.3);
+    let glitch = null;      // { type, length, at, ... }
+    // The live sound of the last 0.6 s: a stutter repeats up to 120 ms of it, four times at
+    // most, while recording goes on, so the piece it repeats is never written over.
+    const piece = [new Float32Array(samples(0.6)), new Float32Array(samples(0.6))];
+    let written = 0;
+
+    const KINDS = ['dropout', 'stutter', 'flicker', 'burst'];
+    function startGlitch(kinds = KINDS) {
+      let type = kinds[Math.floor(random() * kinds.length)];
+      if (type === 'stutter' && written < samples(0.03)) type = 'dropout'; // nothing to repeat yet
+      stats[type] += 1;
+      if (type === 'dropout') return { type, length: samples(between(0.02, 0.08)), at: 0 };
+      if (type === 'flicker') return { type, length: samples(between(0.05, 0.2)), at: 0, fewer: between(1, 4) };
+      if (type === 'burst') return { type, length: samples(between(0.05, 0.2)), at: 0 };
+      const size = Math.min(samples(between(0.03, 0.12)), written);
+      const repeats = 2 + Math.floor(random() * 3);
+      return { type, length: size * repeats, at: 0, size, from: written - size };
+    }
+
+    // How far into its fades a stretch of `length` samples is at `at`: 0 at either end, 1 inside.
+    const fadeAt = (at, length) => Math.min(1, at / FADE, (length - at) / FADE);
+
+    // Processes one block. `settings` holds bits, rate, filter (0-1), noise (RMS level) and
+    // random (0-1). The tests may also limit the kinds of glitch; the page never does.
+    function process(inLeft, inRight, outLeft, outRight, settings) {
+      const chance = Math.max(0, settings.random || 0);
+      const wanderDepth = Math.min(chance, 1 / 3); // octaves: up to a third, reached at 33%
+      const glitchiness = Math.max(0, (chance - 1 / 3) / (2 / 3));
+      const blockSeconds = inLeft.length / sampleRate;
+      if (wanderDepth > 0) {
+        wanderLeft -= inLeft.length;
+        if (wanderLeft <= 0) {
+          wanderTarget = between(-1, 1);
+          wanderLeft = samples(between(0.5, 1.5));
+        }
+        wander = wanderTarget + (wander - wanderTarget) * wanderGlide ** inLeft.length;
+      }
+      const wandering = 2 ** (wander * wanderDepth);
+      stats.slowest = Math.min(stats.slowest, wandering);
+      stats.fastest = Math.max(stats.fastest, wandering);
+      if (!glitch && glitchiness > 0 && random() < 2 * glitchiness ** 2 * blockSeconds) glitch = startGlitch(settings.kinds);
+
+      const rate = Math.min(settings.rate * wandering, sampleRate);
+      const hz = Math.min(0.45 * rate, 20000, 0.45 * sampleRate);
+      if (Math.abs(hz - filterHz) > hz * 0.001) setFilter(hz);
+      // FILTER fades out as RATE nears the sample rate, where nothing folds back.
+      const smooth = settings.filter * Math.min(1, Math.max(0, (sampleRate - rate) / (0.1 * sampleRate)));
+      const step = 2 / 2 ** settings.bits;
+      const hiss = settings.noise * Math.sqrt(3) * 2; // uniform noise at this RMS level
+      const advance = rate / sampleRate;
+      const size = piece[0].length;
+      for (let i = 0; i < inLeft.length; i++) {
+        const left = inLeft[i] + smooth * (lowpass(inLeft[i], before, 0) - inLeft[i]);
+        const right = inRight[i] + smooth * (lowpass(inRight[i], before, 1) - inRight[i]);
+        const level = Math.max(Math.abs(left), Math.abs(right));
+        envelope = level > envelope ? level : envelope * follow;
+        gate = envelope > GATE_OPEN ? 1 - (1 - gate) * opening : gate * closing;
+        const fade = glitch ? fadeAt(glitch.at, glitch.length) : 0;
+        phase += advance;
+        if (phase >= 1) {
+          phase -= Math.floor(phase);
+          // A noise burst is loud hiss that ignores the gate, about -24 dBFS.
+          const burst = glitch && glitch.type === 'burst' ? 0.063 * Math.sqrt(12) * fade : 0;
+          heldLeft = left + (hiss * gate + burst) * (random() - 0.5);
+          heldRight = right + (hiss * gate + burst) * (random() - 0.5);
+        }
+        let roughLeft = Math.round(heldLeft / step) * step;
+        let roughRight = Math.round(heldRight / step) * step;
+        if (glitch && glitch.type === 'flicker') { // fewer bits, faded in and out
+          const coarse = 2 / 2 ** Math.max(1, settings.bits - glitch.fewer);
+          roughLeft += fade * (Math.round(heldLeft / coarse) * coarse - roughLeft);
+          roughRight += fade * (Math.round(heldRight / coarse) * coarse - roughRight);
+        }
+        const smoothLeft = lowpass(roughLeft, after, 0);
+        const smoothRight = lowpass(roughRight, after, 1);
+        let yLeft = roughLeft + smooth * (smoothLeft - roughLeft);
+        let yRight = roughRight + smooth * (smoothRight - roughRight);
+        piece[0][written % size] = yLeft;
+        piece[1][written % size] = yRight;
+        written += 1;
+        if (glitch && glitch.type === 'dropout') {
+          yLeft *= 1 - fade;
+          yRight *= 1 - fade;
+        } else if (glitch && glitch.type === 'stutter') {
+          // The live sound fades out, the piece plays its repeats, each faded at both ends,
+          // and the live sound fades back in.
+          const within = glitch.at % glitch.size;
+          const repeat = fadeAt(within, glitch.size);
+          const k = (glitch.from + within) % size;
+          const live = 1 - fade;
+          yLeft = yLeft * live + piece[0][k] * repeat;
+          yRight = yRight * live + piece[1][k] * repeat;
+        }
+        outLeft[i] = yLeft;
+        outRight[i] = yRight;
+        if (glitch && ++glitch.at >= glitch.length) glitch = null;
+      }
+      stats.playing = glitch ? glitch.type : null;
+    }
+
+    return { process, stats };
   }
 
   // ---- Digital delay settings (digital delay spec section 9) ---------------
@@ -1806,7 +2045,7 @@ const Core = (() => {
     PARAMS: EFFECT_PARAMS.eq, EFFECT_PARAMS, PLAYER_PARAMS, snapshot, restore,
     CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness,
     routeId, routeParams, planRoutes,
-    NOTE_LENGTHS, FEELS, delaySeconds, formatNote, speakNote, parseNote,
+    bitDustSettings, createDigitizer, NOTE_LENGTHS, FEELS, delaySeconds, formatNote, speakNote, parseNote,
     EQ_BANDS, bandScale, quantizeBand, stepBand, formatBand, speakBand, parseBand, eqSettings,
     fromPosition, toPosition, dialPosition, quantize, stepBy, format, speak, parse,
     createStore, createLevelMeter, needleAngle, limitSample,
@@ -2496,6 +2735,105 @@ const Sound = (() => {
     return { input, output, close: stopFollowing };
   }
 
+  // ---- The digitizer ------------------------------------------------------
+
+  // The digitizer's AudioWorklet, built from Core.createDigitizer's own source text and loaded
+  // from a data: URL, so the page needs no other file and makes no request. (A page opened
+  // from disk has no origin, and Chrome then refuses a Blob URL as cross-origin.) Once per
+  // context.
+  const DIGITIZER_PARAMS = ['bits', 'rate', 'filter', 'noise', 'random'];
+  const digitizerModules = new WeakMap();
+  function loadDigitizer(context) {
+    if (!digitizerModules.has(context)) {
+      const source = `${Core.createDigitizer.toString()}
+class BitDust extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return ${JSON.stringify(DIGITIZER_PARAMS)}.map((name) => ({ name, automationRate: 'k-rate', defaultValue: 0 }));
+  }
+  constructor(options) {
+    super();
+    this.digitizer = createDigitizer(sampleRate, options.processorOptions.seed);
+    this.running = true;
+    this.port.onmessage = () => { this.running = false; };
+  }
+  process(inputs, outputs, parameters) {
+    const input = inputs[0];
+    const output = outputs[0];
+    if (input.length === 0) return this.running;
+    const settings = {};
+    for (const name in parameters) settings[name] = parameters[name][0];
+    this.digitizer.process(input[0], input[1] || input[0], output[0], output[1], settings);
+    return this.running;
+  }
+}
+registerProcessor('bit-dust', BitDust);`;
+      digitizerModules.set(context,
+        context.audioWorklet.addModule(`data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`));
+    }
+    return digitizerModules.get(context);
+  }
+
+  const DIGITIZER_START = 0.02; // seconds to fade the digitized sound in once it is ready
+
+  // Digitizer spec section 9. Until the worklet is ready (a few ms, the first time), a copy
+  // passes the dry sound; then the digitized sound fades in. It distorts, so the router gives
+  // each sample its own copy. The tests may pass a seed, to compare with Core.createDigitizer.
+  function createBitDustAudio(context, store, seed = Math.floor(Math.random() * 2 ** 32)) {
+    let settings = Core.bitDustSettings(store);
+    const stereo = { channelCount: 2, channelCountMode: 'explicit' };
+    const input = new GainNode(context, stereo);
+    const waiting = new GainNode(context, { gain: 1 });   // the dry sound, until it is ready
+    const dry = new GainNode(context, { gain: 0 });
+    const wet = new GainNode(context, { gain: 0 });
+    const level = new GainNode(context, { gain: settings.outputGain });
+    const output = new GainNode(context, { gain: store.get('power') ? 1 : 0 });
+    input.connect(waiting).connect(level);
+    input.connect(dry).connect(level);
+    wet.connect(level);
+    level.connect(output);
+
+    let digitizer = null;
+    let closed = false;
+    loadDigitizer(context).then(() => {
+      if (closed) return;
+      digitizer = new AudioWorkletNode(context, 'bit-dust', {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], ...stereo,
+        processorOptions: { seed },
+        parameterData: Object.fromEntries(DIGITIZER_PARAMS.map((name) => [name, settings[name]])),
+      });
+      input.connect(digitizer).connect(wet);
+      const start = context.currentTime + LEAD;
+      for (const [param, value] of [[waiting.gain, 0], [dry.gain, settings.dryGain], [wet.gain, settings.wetGain]]) {
+        param.setValueAtTime(param.value, start);
+        param.linearRampToValueAtTime(value, start + DIGITIZER_START);
+      }
+    }).catch(() => {}); // without the worklet, the copy stays dry
+
+    const stopFollowing = store.subscribe((id) => {
+      if (id === 'power') {
+        glide(context, output.gain, store.get('power') ? 1 : 0, POWER_FADE);
+        return;
+      }
+      settings = Core.bitDustSettings(store);
+      glide(context, level.gain, settings.outputGain);
+      if (!digitizer) return;
+      glide(context, dry.gain, settings.dryGain);
+      glide(context, wet.gain, settings.wetGain);
+      for (const name of DIGITIZER_PARAMS) glide(context, digitizer.parameters.get(name), settings[name]);
+    });
+
+    function close() {
+      closed = true;
+      stopFollowing();
+      if (digitizer) {
+        digitizer.port.postMessage('stop');
+        digitizer.disconnect();
+      }
+    }
+
+    return { input, output, close };
+  }
+
   // ---- The digital delay --------------------------------------------------
 
   const NOTE_FADE = 0.04;     // seconds to cross from one delay time to the next
@@ -2603,7 +2941,7 @@ const Sound = (() => {
 
   return {
     createPlayerAudio, createMeterTap, createLimiter, createRouter,
-    createEqAudio, createDigitalDelayAudio, createDelayAudio, createDriveAudio, createReverbAudio,
+    createEqAudio, loadDigitizer, createBitDustAudio, createDigitalDelayAudio, createDelayAudio, createDriveAudio, createReverbAudio,
   };
 })();
 </script>
@@ -2746,6 +3084,13 @@ const Sound = (() => {
   // The longest readout this knob can show, such as "1000 ms" or "+12.0 dB".
   function widestReadout(param) {
     let widest = '';
+    if (param.relative) { // every share-sized step from the bottom to the top
+      for (let v = param.min; v <= param.max; v *= 1 + param.step) {
+        const text = Core.format(param, v);
+        if (text.length >= widest.length) widest = text;
+      }
+      return widest;
+    }
     if (param.notes) { // every note with every feel, such as "1 bar.  3750 ms"
       for (const feel of Core.PARAMS[param.notes].options) {
         for (let i = param.min; i <= param.max; i++) {
@@ -3509,7 +3854,7 @@ const Sound = (() => {
   const EFFECTS = [
     { id: 'eq', label: 'EQ', name: 'EQ', page: 'graphic-eq.html', angle: -150, sound: Sound.createEqAudio, linear: true },
     { id: 'drive', label: 'DRIVE', name: 'Drive', page: 'tube-drive.html', angle: -90, sound: Sound.createDriveAudio, linear: false },
-    { id: 'bits', label: 'BITS', name: 'Digitizer', page: null, angle: -30, linear: false },
+    { id: 'bits', label: 'BITS', name: 'Bits', page: 'bit-dust.html', angle: -30, sound: Sound.createBitDustAudio, linear: false },
     { id: 'delay', label: 'DELAY', name: 'Delay', page: 'digital-delay.html', angle: 30, sound: Sound.createDigitalDelayAudio, linear: true },
     { id: 'echo', label: 'ECHO', name: 'Echo', page: 'index.html', angle: 90, sound: Sound.createDelayAudio, linear: true },
     { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150, sound: Sound.createReverbAudio, linear: true },
