@@ -8,7 +8,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
 | Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Kept settings complete; presets come at step 7 of the roadmap |
-| 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Phases 1-4 complete; phase 5 waits for the provided samples |
+| 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Phases 1-4 complete; phase 6 (layout update) in review; phase 5 waits for the provided samples |
 | SLIDE RULE, graphic EQ | `graphic-eq.html` | `docs/graphic-eq/` | Complete (step 4) |
 | QUARTZ LINE, digital delay | `digital-delay.html` | `docs/digital-delay/` | Complete (step 5) |
 | BIT DUST, digitizer | `bit-dust.html` | `docs/bit-dust/` | Complete (step 6) |

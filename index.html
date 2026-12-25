@@ -477,24 +477,12 @@ body {
 
 /* ---- Sample player ---- */
 .player { height: 190px; margin-top: 4px; }
-.player .brand { left: 54px; top: 36px; font-size: 10px; }
-.sample-count {
-  position: absolute;
-  left: 54px;
-  top: 60px;
-  transform: translateY(-50%);
-  font-size: 10px;
-  letter-spacing: 0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-dim);
-  transition: color 150ms ease-out;
-}
-.sample-count.refused { color: var(--ink); }
+.player .brand { left: 724px; width: 232px; top: 52px; font-size: 10px; text-align: center; }
 
 /* Three rows of eight square keys, by family: rhythm, bass and guitar, keys and textures. */
 .sample-keys {
   position: absolute;
-  left: 150px;
+  left: 54px;
   top: 18px;
   display: grid;
   grid-template-columns: repeat(8, 47px);
@@ -547,6 +535,8 @@ body {
 .key-line.tight { letter-spacing: -0.02em; }
 .sample-key { width: 47px; height: 47px; }
 .sample-key .key-cap { font-size: 8px; letter-spacing: 0.04em; text-align: center; }
+/* A sixth key, refused: its name brightens for a moment, and it stays up. */
+.sample-key.refused { color: var(--ink); }
 /* Waiting for its recording: flat and dim, and it does not move. */
 .sample-key[aria-disabled="true"] { color: rgb(181 167 138 / 0.4); cursor: default; }
 .sample-key[aria-disabled="true"] .key-cap {
@@ -554,8 +544,52 @@ body {
   background: linear-gradient(#2a2019, #1c1510);
   box-shadow: inset 0 1px rgb(232 220 192 / 0.1), 0 3px 0 #1b130e;
 }
-.transport { position: absolute; left: 796px; width: 160px; height: 47px; }
-.transport .key-cap { flex-direction: row; gap: 9px; }
+/* The transport: one recessed strip under the meters, like a tape deck's, with three
+   printed icons. Its parts are areas of the strip, not raised buttons. */
+.transport-strip {
+  position: absolute;
+  left: 724px;
+  top: 71px;
+  display: flex;
+  width: 232px;
+  height: 47px;
+  border-radius: 3px;
+  background: linear-gradient(#0c0907, #17110d);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.85), inset 0 -1px rgb(232 220 192 / 0.06),
+    0 1px 0 rgb(232 220 192 / 0.16);
+}
+.transport {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+/* Engraved dividers: a dark cut with a lit edge below it, light from above. */
+.transport + .transport::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: #050302;
+  box-shadow: 1px 0 rgb(232 220 192 / 0.08);
+}
+.transport svg { width: 16px; height: 16px; fill: currentColor; }
+.transport:active { background: rgb(0 0 0 / 0.3); }
+.transport:focus { outline: none; }
+.transport:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.transport .lamp { position: relative; width: 8px; height: 8px; }
+.transport .lamp::after { transition-duration: 120ms; }
+.transport[aria-pressed="true"] .lamp::after { opacity: 1; }
 
 .visually-hidden {
   position: absolute;
@@ -586,15 +620,15 @@ body {
 /* ---- Effect selector: a pointer knob that turns to the name of the current effect ---- */
 .selector {
   position: absolute;
-  left: 572px;
+  left: 472px;
   top: 0;
-  width: 214px;
+  width: 252px;
   height: 190px;
 }
 .selector svg {
   position: absolute;
-  left: 65px;
-  top: 53px;
+  left: 84px;
+  top: 62px;
   overflow: visible;
   border-radius: 50%;
   cursor: pointer;
@@ -651,6 +685,7 @@ body {
   .selector-pointer,
   .selector-lamp .lamp::after,
   .key .lamp::after,
+  .transport .lamp::after,
   .meter .lamp::after { transition: none; }
 }
 </style>
@@ -3713,7 +3748,7 @@ registerProcessor('bit-dust', BitDust);`;
   // ---- Sample player ------------------------------------------------------
 
   const ROW_LENGTH = 8;   // sample keys in a row
-  const REFUSED_FOR = 600; // ms the count stays bright after a sixth key is refused
+  const REFUSED_FOR = 600; // ms a refused sixth key's name stays bright
 
   function createKey(lines) {
     const key = document.createElement('button');
@@ -3731,12 +3766,13 @@ registerProcessor('bit-dust', BitDust);`;
   // whole grid; the arrow keys move between keys, and Space or Enter presses one.
   // Each key's corner lamp, or E, sends that sample through this page's effect or not:
   // `route` is { store, idOf(sampleId), name }, and the player knows nothing more of it.
-  function createSampleKeys(store, route, count, status) {
+  function createSampleKeys(store, route, status) {
     const grid = element('sample-keys');
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Samples');
     let focused = 0;
     let refusedTimer = null;
+    let announced = null; // the number of keys down last announced
 
     const keys = Core.PLAYER_SAMPLES.map(({ id, lines, name, generated }, i) => {
       const { key, cap } = createKey(lines);
@@ -3761,7 +3797,7 @@ registerProcessor('bit-dust', BitDust);`;
         focusKey(i, false);
         if (!generated) return;
         if (event.target.closest('.key-route')) toggleRoute(id);
-        else toggle(id);
+        else toggle(id, i);
       });
       keepDrawn(store, id, () => key.setAttribute('aria-pressed', store.get(id)));
       keepDrawn(store, id, drawCount);
@@ -3781,26 +3817,32 @@ registerProcessor('bit-dust', BitDust);`;
       route.store.set(routeId, !route.store.get(routeId));
     }
 
-    function toggle(id) {
+    function toggle(id, i) {
       if (store.get(id)) {
         store.set(id, false);
       } else if (Core.samplesDown(store).length < Core.MAX_SAMPLES) {
         store.set(id, true);
       } else {
-        refuse();
+        refuse(keys[i]);
       }
     }
 
-    function refuse() {
-      count.classList.add('refused');
+    function refuse(key) {
+      for (const other of keys) other.classList.toggle('refused', other === key);
       status.textContent = '';
-      status.textContent = `${Core.MAX_SAMPLES} samples at most. Release one first.`;
+      status.textContent = `${Core.MAX_SAMPLES} of ${Core.MAX_SAMPLES} samples, release one to add another`;
       clearTimeout(refusedTimer);
-      refusedTimer = setTimeout(() => count.classList.remove('refused'), REFUSED_FOR);
+      refusedTimer = setTimeout(() => key.classList.remove('refused'), REFUSED_FOR);
     }
 
+    // The count is not shown: each key says whether it is down. Screen readers hear each
+    // change, though not the count the page opens with.
     function drawCount() {
-      count.textContent = `${Core.samplesDown(store).length} OF ${Core.MAX_SAMPLES}`;
+      const down = Core.samplesDown(store).length;
+      if (announced !== null && down !== announced) {
+        status.textContent = `${down} of ${Core.MAX_SAMPLES} samples`;
+      }
+      announced = down;
     }
 
     function focusKey(i, move = true) {
@@ -3831,34 +3873,46 @@ registerProcessor('bit-dust', BitDust);`;
     return grid;
   }
 
+  // Transport icons, drawn on a 16 px grid.
+  const TRANSPORT_ICONS = {
+    play: '<path d="M4 2.5L13.5 8L4 13.5Z"/>',
+    stop: '<rect x="3" y="3" width="10" height="10" rx="0.5"/>',
+    eject: '<path d="M8 2.5L14 9.5H2Z"/><rect x="2" y="11.5" width="12" height="2.5" rx="0.5"/>',
+  };
+
   function createPlayerPanel(panel, store, route) {
-    const count = element('sample-count');
-    count.setAttribute('aria-hidden', 'true'); // each key already says whether it is down
     const status = element('visually-hidden');
     status.setAttribute('role', 'status');
-    const grid = createSampleKeys(store, route, count, status);
+    const grid = createSampleKeys(store, route, status);
 
-    const transport = (label, top) => {
-      const { key, cap } = createKey([label]);
-      key.classList.add('transport');
-      key.style.top = `${top}px`;
-      return { key, cap };
+    // Each area of the strip is a button named for screen readers, with the same name as a
+    // tooltip.
+    const strip = element('transport-strip');
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', 'Transport');
+    const area = (name, icon) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'transport';
+      button.title = name;
+      button.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${TRANSPORT_ICONS[icon]}</svg>`;
+      button.append(element('visually-hidden', name));
+      strip.append(button);
+      return button;
     };
 
-    const { key: play, cap } = transport(Core.PLAYER_PARAMS.playing.label, 18);
-    cap.append(element('lamp'));
+    const play = area('Play', 'play');
+    play.append(element('lamp')); // lit while playing; the icon itself never lights
     play.addEventListener('click', () => store.set('playing', true));
     keepDrawn(store, 'playing', () => play.setAttribute('aria-pressed', store.get('playing')));
 
-    const { key: stop } = transport('STOP', 71);
-    stop.addEventListener('click', () => store.set('playing', false));
+    area('Stop', 'stop').addEventListener('click', () => store.set('playing', false));
 
-    const { key: clear } = transport('CLEAR', 124);
-    clear.addEventListener('click', () => {
+    area('Clear', 'eject').addEventListener('click', () => {
       for (const id of Core.samplesDown(store)) store.set(id, false);
     });
 
-    panel.append(count, grid, play, stop, clear, status);
+    panel.append(grid, strip, status);
   }
 
   // ---- Effect selector ----------------------------------------------------
@@ -3876,7 +3930,7 @@ registerProcessor('bit-dust', BitDust);`;
     { id: 'spring', label: 'SPRING', name: 'Spring', page: 'spring-reverb.html', angle: 150, sound: Sound.createReverbAudio, linear: true },
   ];
   const BUILT = EFFECTS.filter((effect) => effect.page);
-  const SELECTOR_CENTER = { x: 107, y: 95 }; // in the selector's zone
+  const SELECTOR_CENTER = { x: 126, y: 104 }; // in the selector's zone
   const SELECTOR_NAMES = 60;   // px from the center to the middle of each name
   const SELECTOR_LAMP_GAP = 5; // px from the edge of a name's box to the middle of its lamp
   const SELECTOR_TURN = 130;   // ms, so the knob is seen to turn before the page changes
@@ -3973,7 +4027,7 @@ registerProcessor('bit-dust', BitDust);`;
     });
 
     selector.append(group, ...lamps);
-    panel.querySelector('.transport').before(selector); // keeps the tab order left to right
+    panel.querySelector('.transport-strip').before(selector); // keeps the tab order left to right
 
     // Placed once the names have their width. Nothing moves after this.
     BUILT.forEach(({ angle }, i) => {
