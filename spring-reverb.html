@@ -2777,8 +2777,8 @@ registerProcessor('bit-dust', BitDust);`;
 
   // Digitizer spec section 9. Until the worklet is ready (a few ms, the first time), a copy
   // passes the dry sound; then the digitized sound fades in. It distorts, so the router gives
-  // each sample its own copy.
-  function createBitDustAudio(context, store) {
+  // each sample its own copy. The tests may pass a seed, to compare with Core.createDigitizer.
+  function createBitDustAudio(context, store, seed = Math.floor(Math.random() * 2 ** 32)) {
     let settings = Core.bitDustSettings(store);
     const stereo = { channelCount: 2, channelCountMode: 'explicit' };
     const input = new GainNode(context, stereo);
@@ -2798,7 +2798,7 @@ registerProcessor('bit-dust', BitDust);`;
       if (closed) return;
       digitizer = new AudioWorkletNode(context, 'bit-dust', {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], ...stereo,
-        processorOptions: { seed: Math.floor(Math.random() * 2 ** 32) },
+        processorOptions: { seed },
         parameterData: Object.fromEntries(DIGITIZER_PARAMS.map((name) => [name, settings[name]])),
       });
       input.connect(digitizer).connect(wet);

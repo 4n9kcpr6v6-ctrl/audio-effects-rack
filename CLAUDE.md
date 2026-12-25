@@ -11,7 +11,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Phases 1-4 complete; phase 5 waits for the provided samples |
 | SLIDE RULE, graphic EQ | `graphic-eq.html` | `docs/graphic-eq/` | Complete (step 4) |
 | QUARTZ LINE, digital delay | `digital-delay.html` | `docs/digital-delay/` | Complete (step 5) |
-| BIT DUST, digitizer | `bit-dust.html` | `docs/bit-dust/` | Phases 1-3 built; RANDOM in review (step 6) |
+| BIT DUST, digitizer | `bit-dust.html` | `docs/bit-dust/` | All phases built; acceptance in review (step 6) |
 
 - `docs/roadmap.md`: the order in which the planned work is built.
 - Each folder in `docs/` has a `spec.md` (what to build; the source of truth), a `plan.md` (how and in what order) and a `CLAUDE.md` (rules for that effect only). Read the effect's folder before working on it.

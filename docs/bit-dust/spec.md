@@ -1,6 +1,6 @@
 # Digitizer: Specification
 
-Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); phases 1-3 built; phase 3 (RANDOM) in review. Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
+Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); phases 1-4 built; phase 4 (acceptance) in review. Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
 
 ## 1. Overview
 
@@ -86,23 +86,25 @@ The selector's BITS position becomes a built effect: `page: 'bit-dust.html'`, `s
 
 ## 8. Acceptance criteria
 
+Checked on 2026-12-24 in Chrome, with live sound, offline renders through the real worklet, and the digitizer run sample by sample in Node; touch was tested with simulated touch events. Measured: at 16 bits and 48 kHz the error is -101 dB; each bit removed adds 5-7 dB of error; FILTER at 100% lowers a folded 3 kHz tone by 34 dB; hiss is -30 dBFS at NOISE 100% and below -90 dBFS 300 ms after silence; glitches about 0.1 a second at RANDOM 50% and 2 a second at 100%; no isolated jumps in 15 s of live sound at 100%; the worklet matches the tested code to -152 dB, and seeded at RANDOM 100% plays exactly the same glitches (-341 dB); about 0.5% of a core per copy, and the worst case with six effects 16.0% (18.4% at the heaviest settings); 60 fps while dragging with five routes.
+
 ### Look and controls
-- [ ] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
-- [ ] Every control works by mouse, touch, wheel and keyboard; RATE steps by 1% and reads correctly across its range.
-- [ ] Amber appears only on the meters and lamps.
+- [x] The unit matches section 3 at 1000 px wide, with nothing clipped from 75% to 200%.
+- [x] Every control works by mouse, touch, wheel and keyboard; RATE steps by 1% and reads correctly across its range.
+- [x] Amber appears only on the meters and lamps.
 
 ### Sound
-- [ ] At 16 bits, 48 kHz, NOISE 0 and RANDOM 0, the sound passes unchanged (within -90 dB).
-- [ ] BITS: the error grows by about 6 dB for each bit removed, smoothly between whole bits.
-- [ ] RATE: a tone above half the rate folds back to the expected frequency with FILTER at 0%; FILTER at 100% lowers the folded tones by at least 24 dB.
-- [ ] NOISE: hiss at the set level while sound plays, and faded below -90 dB within 300 ms of silence.
-- [ ] RANDOM 0% changes nothing; up to about 33% only the rate wanders; above that, glitches come more often, and at 100% about two a second. Left and right always glitch together.
-- [ ] No clicks when any control or POWER changes, or from any glitch, with live sound.
-- [ ] One copy per sample (at most five), and five routes with all six effects on stay within 25% of a core.
+- [x] At 16 bits, 48 kHz, NOISE 0 and RANDOM 0, the sound passes unchanged (within -90 dB).
+- [x] BITS: the error grows by about 6 dB for each bit removed, smoothly between whole bits.
+- [x] RATE: a tone above half the rate folds back to the expected frequency with FILTER at 0%; FILTER at 100% lowers the folded tones by at least 24 dB.
+- [x] NOISE: hiss at the set level while sound plays, and faded below -90 dB within 300 ms of silence.
+- [x] RANDOM 0% changes nothing; up to about 33% only the rate wanders; above that, glitches come more often, and at 100% about two a second. Left and right always glitch together.
+- [x] No clicks when any control or POWER changes, or from any glitch, with live sound.
+- [x] One copy per sample (at most five), and five routes with all six effects on stay within 25% of a core.
 
 ### Delivery
-- [ ] The digitizer's page opens from the selector on every page, and its lamp, routes and settings work everywhere.
-- [ ] Every page passes its earlier checks, from disk, with no console errors or network requests, at 60 fps in Chrome.
+- [x] The digitizer's page opens from the selector on every page, and its lamp, routes and settings work everywhere.
+- [x] Every page passes its earlier checks, from disk, with no console errors or network requests, at 60 fps in Chrome.
 - [ ] Later: the same in Firefox and Safari.
 
 ## 9. Audio
@@ -128,5 +130,5 @@ Signal path: input, then the processor (noise, sample-and-hold at RATE, bits, fi
 - **Distorts, so one copy per sample** (section 9 of `docs/sample-player/spec.md`): at most five copies.
 - **Loading:** the worklet module is added once to each audio context, when sound first starts. It takes a few milliseconds; until it is ready, a copy passes the dry sound, then fades the digitized sound in.
 - **Settings reach the processor** as AudioParams where they change smoothly (bits, rate, filter, noise, random, so there are no clicks) and are read every block inside the worklet.
-- **Randomness is seeded,** so the tests can render a known sequence of glitches. The tests may also limit the kinds of glitch (`kinds`), to check each alone; the page never does.
+- **Randomness is seeded,** so the tests can render a known sequence of glitches. The tests may also limit the kinds of glitch (`kinds`), to check each alone, and pass a seed to `createBitDustAudio`; the page does neither.
 - **RANDOM in detail (phase 3):** the wandering rate picks a new target every 0.5-1.5 s and glides to it (0.3 s). Glitches come at 2 x g² a second, where g runs from 0 at 33% to 1 at 100%, so they start rare. A noise burst is hiss at about -24 dBFS that ignores the gate. A stutter repeats a piece of the live sound, which is recorded all the time (the last 0.6 s), so a stutter never repeats across an earlier one; it crossfades with the live sound over 2 ms at each end, and each repeat fades at its own ends.

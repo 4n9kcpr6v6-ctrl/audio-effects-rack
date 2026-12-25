@@ -27,12 +27,12 @@ audio01/
 - **Test:** in Node: transparency at 16 bits and 48 kHz, the error per bit, folding and FILTER's attenuation, the hiss level and gate times. In Chrome: the same through the real worklet, no clicks with live sound, loading from disk with no network request, and worst-case load with six effects.
 - **Your review:** play every sample through it and sweep BITS and RATE. Expect a round of adjustment by ear.
 
-### Phase 3: RANDOM (built, in review)
+### Phase 3: RANDOM (complete)
 - **Build:** the wandering rate and the four glitches, seeded, with their fades.
 - **Test:** in Node, with a fixed seed: nothing at 0%, only wandering up to 33%, glitch counts at 50% and 100%, both sides together, and no step larger than the music's own at any glitch edge, beyond what a 2 ms crossfade makes. In Chrome: no clicks with live sound.
 - **Your review:** RANDOM from 0 to 100% on a few samples. Expect to adjust how often and how strong.
 
-### Phase 4: Acceptance
+### Phase 4: Acceptance (built, in review)
 - **Build:** fixes from the full checklist; the README, roadmap and root `CLAUDE.md` updated.
 - **Test:** section 8 of the spec, and every page's earlier checks, in Chrome.
 - **Your review:** the finished unit. Once you accept it, I merge it into `main` locally.

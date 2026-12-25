@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: approved on 2026-12-23; steps 1-5 complete, step 6 next. The order in which everything agreed on 2026-12-23 gets built. Each step has its own spec and plan and is built one phase at a time, with a review after each phase.
+Status: approved on 2026-12-23; steps 1-5 complete, step 6 (BIT DUST) built and in review. The order in which everything agreed on 2026-12-23 gets built. Each step has its own spec and plan and is built one phase at a time, with a review after each phase.
 
 Each step is built on its own git branch. Once the user accepts a step, it is merged into `main` locally without asking. Pushing `main` publishes the live site, so it happens only when the user asks.
 
