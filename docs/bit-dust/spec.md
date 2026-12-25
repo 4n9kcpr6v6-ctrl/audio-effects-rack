@@ -1,6 +1,6 @@
 # Digitizer: Specification
 
-Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); phases 1 and 2 built; phase 2 in review. Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
+Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); phases 1-3 built; phase 3 (RANDOM) in review. Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
 
 ## 1. Overview
 
@@ -128,4 +128,5 @@ Signal path: input, then the processor (noise, sample-and-hold at RATE, bits, fi
 - **Distorts, so one copy per sample** (section 9 of `docs/sample-player/spec.md`): at most five copies.
 - **Loading:** the worklet module is added once to each audio context, when sound first starts. It takes a few milliseconds; until it is ready, a copy passes the dry sound, then fades the digitized sound in.
 - **Settings reach the processor** as AudioParams where they change smoothly (bits, rate, filter, noise, random, so there are no clicks) and are read every block inside the worklet.
-- **Randomness is seeded,** so the tests can render a known sequence of glitches.
+- **Randomness is seeded,** so the tests can render a known sequence of glitches. The tests may also limit the kinds of glitch (`kinds`), to check each alone; the page never does.
+- **RANDOM in detail (phase 3):** the wandering rate picks a new target every 0.5-1.5 s and glides to it (0.3 s). Glitches come at 2 x g² a second, where g runs from 0 at 33% to 1 at 100%, so they start rare. A noise burst is hiss at about -24 dBFS that ignores the gate. A stutter repeats a piece of the live sound, which is recorded all the time (the last 0.6 s), so a stutter never repeats across an earlier one; it crossfades with the live sound over 2 ms at each end, and each repeat fades at its own ends.

@@ -146,3 +146,81 @@ test('both sides are processed alike', () => {
   const r = run({ bits: 6, rate: 8000, noise: 0, filter: 30 }, sine(1234));
   assert.ok(r.outL.every((x, i) => x === r.outR[i]));
 });
+
+// ---- RANDOM (section 9), with a fixed seed ----
+function glitchRun(random, seconds, signal = sine(220), set = {}) {
+  const d = Core.createDigitizer(SR, 42);
+  const n = Math.round(SR * seconds);
+  const inL = new Float32Array(n), outL = new Float32Array(n), outR = new Float32Array(n);
+  const burst = new Uint8Array(n); // 1 where a noise burst may be playing
+  for (let i = 0; i < n; i++) inL[i] = signal(i / SR);
+  const { kinds, ...controls } = set;
+  const s = { ...settingsOf({ bits: 16, rate: 48000, noise: 0, filter: 0, random: random * 100, ...controls }), kinds }; // RANDOM is stored in percent
+  let before = 0;
+  for (let i = 0; i < n; i += 128) {
+    const bursts = d.stats.burst;
+    d.process(inL.subarray(i, i + 128), inL.subarray(i, i + 128), outL.subarray(i, i + 128), outR.subarray(i, i + 128), s);
+    const now = d.stats.playing === 'burst' || d.stats.burst > bursts;
+    if (now || before) burst.fill(1, Math.max(0, i - 128), i + 128);
+    before = now;
+  }
+  return { d, inL, outL, outR, burst };
+}
+const count = (stats) => stats.dropout + stats.stutter + stats.flicker + stats.burst;
+// The largest change from one sample to the next, leaving out noise bursts, which are hiss.
+const largestStep = (a, skip) => { let m = 0; for (let i = 1; i < a.length; i++) if (!skip?.[i]) m = Math.max(m, Math.abs(a[i] - a[i - 1])); return m; };
+
+test('RANDOM 0% changes nothing', () => {
+  const { d, inL, outL } = glitchRun(0, 5);
+  assert.equal(count(d.stats), 0);
+  assert.deepEqual([d.stats.slowest, d.stats.fastest], [1, 1]);
+  assert.ok(errorDb({ inL, outL }) < -90);
+});
+
+test('up to 33%, only the rate wanders, by up to a third of an octave', () => {
+  const { d } = glitchRun(1 / 3, 60, sine(220), { rate: 8000 });
+  assert.equal(count(d.stats), 0);
+  assert.ok(d.stats.fastest > 2 ** (1 / 6) && d.stats.fastest <= 2 ** (1 / 3) + 1e-9, `fastest ${d.stats.fastest}`);
+  assert.ok(d.stats.slowest < 2 ** (-1 / 6) && d.stats.slowest >= 2 ** (-1 / 3) - 1e-9, `slowest ${d.stats.slowest}`);
+  assert.ok(glitchRun(0.1, 60).d.stats.fastest <= 2 ** 0.1 + 1e-9, 'gentle at first');
+});
+
+test('above 33%, glitches come more often, up to about two a second at 100%', () => {
+  const at = (r) => count(glitchRun(r, 120).d.stats) / 120;
+  const half = at(0.5), most = at(0.75), all = at(1);
+  assert.ok(half > 0.05 && half < 0.3, `50%: ${half.toFixed(2)} a second`);
+  assert.ok(most > half && all > most, 'more often as it rises');
+  assert.ok(all > 1.5 && all < 2.5, `100%: ${all.toFixed(2)} a second`);
+  const kinds = glitchRun(1, 120).d.stats;
+  for (const type of ['dropout', 'stutter', 'flicker', 'burst']) assert.ok(kinds[type] > 20, `${type}: ${kinds[type]}`);
+});
+
+test('left and right always glitch together', () => {
+  // With the same sound on both sides, they differ only during a noise burst, whose hiss is
+  // drawn for each side, like a converter's.
+  const { outL, outR, burst, d } = glitchRun(1, 30);
+  assert.ok(d.stats.burst > 0 && d.stats.dropout > 0 && d.stats.stutter > 0);
+  for (let i = 0; i < outL.length; i++) if (!burst[i]) assert.equal(outL[i], outR[i], `apart at sample ${i}`);
+});
+
+test('no glitch steps further than the music itself does', () => {
+  // Bursts are hiss, which steps by nature, so they are left out here. The rate still wanders
+  // at 100%, down to 38 kHz, where each sample is held for up to two: twice the music's step.
+  // A stutter crossfades over 2 ms (96 samples) between the live sound and its piece, which
+  // can be opposite: at most the full swing of the music spread over those samples.
+  for (const signal of [sine(220), sine(1000, 0.3), (t) => 0.4 * Math.sin(2 * Math.PI * 110 * t) + 0.2 * Math.sin(2 * Math.PI * 660 * t)]) {
+    const { inL, outL, d } = glitchRun(1, 60, signal, { kinds: ['dropout', 'stutter', 'flicker'] });
+    assert.ok(d.stats.dropout > 20 && d.stats.stutter > 20 && d.stats.flicker > 20 && d.stats.burst === 0);
+    const own = largestStep(inL);
+    const crossfade = 2 * inL.reduce((m, x) => Math.max(m, Math.abs(x)), 0) / 96;
+    assert.ok(largestStep(outL) <= own * 2.1 + crossfade, `largest step ${largestStep(outL).toFixed(4)} vs the music's ${own.toFixed(4)}`);
+  }
+  // A noise burst fades in and out too: it rises over 2 ms, not at once.
+  const { outL, inL, d } = glitchRun(1, 30, () => 0, { kinds: ['burst'] });
+  assert.ok(d.stats.burst > 20);
+  const start = outL.findIndex((x) => x !== 0);
+  const early = Math.max(...outL.slice(start, start + 20).map(Math.abs));
+  const later = Math.max(...outL.slice(start + 200, start + 400).map(Math.abs));
+  assert.ok(early < later / 3, `first 20 samples ${early.toFixed(3)}, later ${later.toFixed(3)}`);
+  assert.ok(inL.length === outL.length);
+});

@@ -22,14 +22,14 @@ audio01/
 - **Test:** parameter tests (ranges, RATE's steps, readouts and typing), the shared-code test over six pages, every input on every knob, screenshots at 700, 1000 and 2000 px, and accessibility.
 - **Your review:** the name, the layout and how RATE feels to turn.
 
-### Phase 2: The digitizer (built, in review)
+### Phase 2: The digitizer (complete)
 - **Build:** `createDigitizer` in `core` (noise and gate, sample-and-hold, bits, filter), the worklet built from it, `bitDustSettings` and `createBitDustAudio` with MIX, OUT and POWER, in every page and one copy per sample in the router. RANDOM is still inactive.
 - **Test:** in Node: transparency at 16 bits and 48 kHz, the error per bit, folding and FILTER's attenuation, the hiss level and gate times. In Chrome: the same through the real worklet, no clicks with live sound, loading from disk with no network request, and worst-case load with six effects.
 - **Your review:** play every sample through it and sweep BITS and RATE. Expect a round of adjustment by ear.
 
-### Phase 3: RANDOM
+### Phase 3: RANDOM (built, in review)
 - **Build:** the wandering rate and the four glitches, seeded, with their fades.
-- **Test:** in Node, with a fixed seed: nothing at 0%, only wandering up to 33%, glitch counts at 50% and 100%, both sides together, and no step larger than the music's own at any glitch edge. In Chrome: no clicks with live sound.
+- **Test:** in Node, with a fixed seed: nothing at 0%, only wandering up to 33%, glitch counts at 50% and 100%, both sides together, and no step larger than the music's own at any glitch edge, beyond what a 2 ms crossfade makes. In Chrome: no clicks with live sound.
 - **Your review:** RANDOM from 0 to 100% on a few samples. Expect to adjust how often and how strong.
 
 ### Phase 4: Acceptance

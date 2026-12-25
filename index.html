@@ -1248,9 +1248,61 @@ const Core = (() => {
       return y;
     }
 
-    // Processes one block. `settings` holds bits, rate, filter (0-1) and noise (RMS level).
+    // RANDOM (digitizer spec section 9). Up to a third of the way, only the rate wanders, by
+    // up to a third of an octave. Beyond that, glitches come more often, up to about two a
+    // second: dropouts, stutters, flickering bits and noise bursts. Every glitch starts and
+    // ends with a short fade, so none clicks. The counts in `stats` are for the tests.
+    const FADE = Math.round(0.002 * sampleRate);
+    const between = (low, high) => low + (high - low) * random();
+    const samples = (seconds) => Math.round(seconds * sampleRate);
+    const stats = { dropout: 0, stutter: 0, flicker: 0, burst: 0, slowest: 1, fastest: 1, playing: null };
+    let wander = 0;         // -1 to 1, gliding towards `wanderTarget`
+    let wanderTarget = 0;
+    let wanderLeft = 0;     // samples until a new target
+    const wanderGlide = perSecond(0.3);
+    let glitch = null;      // { type, length, at, ... }
+    // The live sound of the last 0.6 s: a stutter repeats up to 120 ms of it, four times at
+    // most, while recording goes on, so the piece it repeats is never written over.
+    const piece = [new Float32Array(samples(0.6)), new Float32Array(samples(0.6))];
+    let written = 0;
+
+    const KINDS = ['dropout', 'stutter', 'flicker', 'burst'];
+    function startGlitch(kinds = KINDS) {
+      let type = kinds[Math.floor(random() * kinds.length)];
+      if (type === 'stutter' && written < samples(0.03)) type = 'dropout'; // nothing to repeat yet
+      stats[type] += 1;
+      if (type === 'dropout') return { type, length: samples(between(0.02, 0.08)), at: 0 };
+      if (type === 'flicker') return { type, length: samples(between(0.05, 0.2)), at: 0, fewer: between(1, 4) };
+      if (type === 'burst') return { type, length: samples(between(0.05, 0.2)), at: 0 };
+      const size = Math.min(samples(between(0.03, 0.12)), written);
+      const repeats = 2 + Math.floor(random() * 3);
+      return { type, length: size * repeats, at: 0, size, from: written - size };
+    }
+
+    // How far into its fades a stretch of `length` samples is at `at`: 0 at either end, 1 inside.
+    const fadeAt = (at, length) => Math.min(1, at / FADE, (length - at) / FADE);
+
+    // Processes one block. `settings` holds bits, rate, filter (0-1), noise (RMS level) and
+    // random (0-1). The tests may also limit the kinds of glitch; the page never does.
     function process(inLeft, inRight, outLeft, outRight, settings) {
-      const rate = Math.min(settings.rate, sampleRate);
+      const chance = Math.max(0, settings.random || 0);
+      const wanderDepth = Math.min(chance, 1 / 3); // octaves: up to a third, reached at 33%
+      const glitchiness = Math.max(0, (chance - 1 / 3) / (2 / 3));
+      const blockSeconds = inLeft.length / sampleRate;
+      if (wanderDepth > 0) {
+        wanderLeft -= inLeft.length;
+        if (wanderLeft <= 0) {
+          wanderTarget = between(-1, 1);
+          wanderLeft = samples(between(0.5, 1.5));
+        }
+        wander = wanderTarget + (wander - wanderTarget) * wanderGlide ** inLeft.length;
+      }
+      const wandering = 2 ** (wander * wanderDepth);
+      stats.slowest = Math.min(stats.slowest, wandering);
+      stats.fastest = Math.max(stats.fastest, wandering);
+      if (!glitch && glitchiness > 0 && random() < 2 * glitchiness ** 2 * blockSeconds) glitch = startGlitch(settings.kinds);
+
+      const rate = Math.min(settings.rate * wandering, sampleRate);
       const hz = Math.min(0.45 * rate, 20000, 0.45 * sampleRate);
       if (Math.abs(hz - filterHz) > hz * 0.001) setFilter(hz);
       // FILTER fades out as RATE nears the sample rate, where nothing folds back.
@@ -1258,28 +1310,57 @@ const Core = (() => {
       const step = 2 / 2 ** settings.bits;
       const hiss = settings.noise * Math.sqrt(3) * 2; // uniform noise at this RMS level
       const advance = rate / sampleRate;
+      const size = piece[0].length;
       for (let i = 0; i < inLeft.length; i++) {
         const left = inLeft[i] + smooth * (lowpass(inLeft[i], before, 0) - inLeft[i]);
         const right = inRight[i] + smooth * (lowpass(inRight[i], before, 1) - inRight[i]);
         const level = Math.max(Math.abs(left), Math.abs(right));
         envelope = level > envelope ? level : envelope * follow;
         gate = envelope > GATE_OPEN ? 1 - (1 - gate) * opening : gate * closing;
+        const fade = glitch ? fadeAt(glitch.at, glitch.length) : 0;
         phase += advance;
         if (phase >= 1) {
           phase -= Math.floor(phase);
-          heldLeft = left + hiss * gate * (random() - 0.5);
-          heldRight = right + hiss * gate * (random() - 0.5);
+          // A noise burst is loud hiss that ignores the gate, about -24 dBFS.
+          const burst = glitch && glitch.type === 'burst' ? 0.063 * Math.sqrt(12) * fade : 0;
+          heldLeft = left + (hiss * gate + burst) * (random() - 0.5);
+          heldRight = right + (hiss * gate + burst) * (random() - 0.5);
         }
-        const roughLeft = Math.round(heldLeft / step) * step;
-        const roughRight = Math.round(heldRight / step) * step;
+        let roughLeft = Math.round(heldLeft / step) * step;
+        let roughRight = Math.round(heldRight / step) * step;
+        if (glitch && glitch.type === 'flicker') { // fewer bits, faded in and out
+          const coarse = 2 / 2 ** Math.max(1, settings.bits - glitch.fewer);
+          roughLeft += fade * (Math.round(heldLeft / coarse) * coarse - roughLeft);
+          roughRight += fade * (Math.round(heldRight / coarse) * coarse - roughRight);
+        }
         const smoothLeft = lowpass(roughLeft, after, 0);
         const smoothRight = lowpass(roughRight, after, 1);
-        outLeft[i] = roughLeft + smooth * (smoothLeft - roughLeft);
-        outRight[i] = roughRight + smooth * (smoothRight - roughRight);
+        let yLeft = roughLeft + smooth * (smoothLeft - roughLeft);
+        let yRight = roughRight + smooth * (smoothRight - roughRight);
+        piece[0][written % size] = yLeft;
+        piece[1][written % size] = yRight;
+        written += 1;
+        if (glitch && glitch.type === 'dropout') {
+          yLeft *= 1 - fade;
+          yRight *= 1 - fade;
+        } else if (glitch && glitch.type === 'stutter') {
+          // The live sound fades out, the piece plays its repeats, each faded at both ends,
+          // and the live sound fades back in.
+          const within = glitch.at % glitch.size;
+          const repeat = fadeAt(within, glitch.size);
+          const k = (glitch.from + within) % size;
+          const live = 1 - fade;
+          yLeft = yLeft * live + piece[0][k] * repeat;
+          yRight = yRight * live + piece[1][k] * repeat;
+        }
+        outLeft[i] = yLeft;
+        outRight[i] = yRight;
+        if (glitch && ++glitch.at >= glitch.length) glitch = null;
       }
+      stats.playing = glitch ? glitch.type : null;
     }
 
-    return { process };
+    return { process, stats };
   }
 
   // ---- Digital delay settings (digital delay spec section 9) ---------------
