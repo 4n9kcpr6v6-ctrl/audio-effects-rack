@@ -1,6 +1,6 @@
 # Sample Player, Effects Together and Routing: Specification
 
-Status: approved on 2026-12-23; phases 1-4 complete (steps 2 and 3 of `docs/roadmap.md`, 2026-12-24); phase 5 waits for the provided samples. Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
+Status: approved on 2026-12-23; phases 1-4 complete (steps 2 and 3 of `docs/roadmap.md`, 2026-12-24); phase 5 waits for the provided samples. Phase 6, the layout update from the interview on 2026-12-24, was approved on 2026-12-24 and is in progress. Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
 
 ## 1. Overview
 
@@ -10,7 +10,7 @@ The shared sample player on every page becomes a larger unit:
 - **A new effect selector**: one large knob with 6 positions, and a lamp beside each effect name that switches it on and off.
 - **Effects together**: on any page, every effect that is on plays.
 - **Routing per sample**: each sample chooses which effects it goes through.
-- **PLAY, STOP and CLEAR** in a column on the right.
+- **PLAY, STOP and CLEAR** as three icons in one recessed strip under the VU meters (phase 6; a column of three buttons until then).
 
 The pages stay separate HTML files.
 
@@ -56,13 +56,21 @@ The player becomes **1000 x 190 px**, 4 px below the effect unit, so the rack is
 
 | Element | x range | y range | Detail |
 |---|---|---|---|
-| `SAMPLE PLAYER` | 54-150 | centred at 36 | As now |
-| Count readout | 54-150 | centred at 60 | `3 OF 5`, readout style |
-| Sample keys | 150-568 | 18-171 | 3 rows of 8 keys, 47 x 47 px, 6 px apart |
-| Effect selector | 572-786 | 0-190 | A 64 px knob centred at (679, 95), with 6 positions |
-| PLAY | 796-956 | 18-65 | With its lamp |
-| STOP | 796-956 | 71-118 | |
-| CLEAR | 796-956 | 124-171 | |
+From phase 6 (agreed 2026-12-24): the title moves over the selector, the keys move left into its place, and the transport lines up with the VU meters above (x 724-956).
+
+| Element | x range | y range | Detail |
+|---|---|---|---|
+| Sample keys | 54-472 | 18-171 | 3 rows of 8 keys, 47 x 47 px, 6 px apart |
+| `SAMPLE PLAYER` | 472-724 | centred at 22 | Centred over the selector knob |
+| Effect selector | 472-724 | 34-190 | A 64 px knob centred at (598, 104), with 6 positions |
+| Transport strip | 724-956 | 71-118 | One recessed strip, the width of both meters, lined up with the middle row of keys. Three areas of equal width, side by side: play, stop, eject (CLEAR) |
+| Key count | none | none | Not shown. Screen readers hear each change, such as "3 of 5 samples" |
+
+- Each icon is about 16 px, printed in `--ink` like the panel lettering, centred in its area. Thin engraved lines divide the three areas.
+- The play area has a small lamp to the right of its icon, lit while playing, as PLAY's lamp is now. The icons themselves never light.
+- The strip reads as one area with icons, like a tape deck's transport, not as three raised buttons: no caps, no bevel and no shadow under each part.
+
+Before phase 6 the count readout sat at 54-150 under the title, the keys at 150-568, the selector at 572-786 centred at (679, 95), and PLAY, STOP and CLEAR were stacked buttons at 796-956.
 
 ### Sample keys
 - Each key's name is printed in at most two lines, 8 px, centred.
@@ -88,13 +96,14 @@ In the effect order, clockwise from bottom left, so the dial reads like the sign
 - The keys are the same dark Bakelite as today's keys, scaled to squares.
 - A corner lamp lit amber means the sample goes through the effect on this page. A key that is down drops into its slot, as now.
 - The on/off lamps beside the names match the POWER lamp: amber when on, `--amber-off` when off, with the same warm-up and fade.
-- The count readout brightens to `--ink` for 600 ms when a 6th key is refused.
+- When a 6th key is refused, the names of the five keys that are down brighten to `--ink` for 600 ms (before phase 6 the count readout did this).
+- Pressing an area of the transport strip darkens that area slightly while it is held; nothing else moves.
 - The selector knob is the existing chicken-head pointer, enlarged.
 
 ## 5. Interaction
 
 ### Sample keys
-- Pressing a key toggles that sample. With 5 down, a 6th does nothing, and the count readout brightens.
+- Pressing a key toggles that sample. With 5 down, a 6th does nothing, and the five keys that are down brighten their names.
 - Pressing a key's corner lamp toggles whether that sample goes through the effect on this page. It does not change whether the sample plays.
 - CLEAR releases every key. Routes are kept.
 - By keyboard, the keys are one grid with one tab stop. The arrow keys move between keys, Space or Enter toggles the sample, and E toggles its route. Each key is announced with its name, whether it is playing, and whether it goes through this effect.
@@ -108,6 +117,8 @@ In the effect order, clockwise from bottom left, so the dial reads like the sign
 
 ### Transport
 - PLAY and STOP work as now.
+- The three areas are buttons named Play, Stop and Clear for screen readers, each its own tab stop with visible focus, in the order play, stop, clear. Each has a tooltip with its name.
+- Each change in the number of keys down is announced politely, such as "3 of 5 samples"; a refused 6th key is announced as "5 of 5 samples, release one to add another".
 - Switching pages stops playback. The new page keeps every setting, the keys that are down, every key route and on/off state, but starts stopped.
 
 ## 6. Meters
