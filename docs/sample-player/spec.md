@@ -1,6 +1,6 @@
 # Sample Player, Effects Together and Routing: Specification
 
-Status: approved on 2026-12-23; phases 1-4 complete (steps 2 and 3 of `docs/roadmap.md`, 2026-12-24); phase 5 waits for the provided samples. Phase 6, the layout update from the interview on 2026-12-24, was approved on 2026-12-24, and is built and in review. Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
+Status: approved on 2026-12-23; phases 1-4 complete (steps 2 and 3 of `docs/roadmap.md`, 2026-12-24); phase 5 waits for the provided samples. Phase 6, the layout update from the interview on 2026-12-24, is complete (accepted 2026-12-24). Written from the interview with the user. It replaces the player in section 9 of `docs/tape-delay/spec.md` and an earlier single-page draft, now removed.
 
 ## 1. Overview
 
