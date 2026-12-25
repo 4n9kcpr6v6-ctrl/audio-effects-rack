@@ -43,6 +43,11 @@ audio01/
 - **Test:** every loop is seamless, the right length and the same loudness; `samples.js` size; everything still works from disk.
 - **Your review:** listen to each one in the player.
 
+### Phase 6: Layout update (complete)
+- **Build:** in every page, the keys move to x 54, the title moves over the transport strip, the selector moves to (598, 104), the count readout becomes a hidden announcement, and PLAY, STOP and CLEAR become one recessed strip of three icons under the meters. Using the `frontend-design` skill. The shared code changes in `index.html` and is copied to the other five pages.
+- **Test:** positions against section 3 of the spec; the transport by mouse, touch and keyboard; the announcements; a refused 6th key; every earlier player, selector and routing check; screenshots at 700, 1000 and 2000 px wide; no console errors.
+- **Your review:** the new player layout and the icons.
+
 ## Risks
 
 | Risk | Response |
