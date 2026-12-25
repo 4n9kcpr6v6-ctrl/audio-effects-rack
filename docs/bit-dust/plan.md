@@ -32,7 +32,7 @@ audio01/
 - **Test:** in Node, with a fixed seed: nothing at 0%, only wandering up to 33%, glitch counts at 50% and 100%, both sides together, and no step larger than the music's own at any glitch edge, beyond what a 2 ms crossfade makes. In Chrome: no clicks with live sound.
 - **Your review:** RANDOM from 0 to 100% on a few samples. Expect to adjust how often and how strong.
 
-### Phase 4: Acceptance (built, in review)
+### Phase 4: Acceptance (complete)
 - **Build:** fixes from the full checklist; the README, roadmap and root `CLAUDE.md` updated.
 - **Test:** section 8 of the spec, and every page's earlier checks, in Chrome.
 - **Your review:** the finished unit. Once you accept it, I merge it into `main` locally.

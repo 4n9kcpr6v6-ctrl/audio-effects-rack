@@ -1,6 +1,6 @@
 # Digitizer: Specification
 
-Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); phases 1-4 built; phase 4 (acceptance) in review. Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
+Status: approved on 2026-12-24, written from the step 6 interview (`docs/new-effects/notes.md`); complete (step 6, accepted 2026-12-24). Product name: **BIT DUST**, subtitle **DIGITIZER**, selector label **BITS**.
 
 ## 1. Overview
 
