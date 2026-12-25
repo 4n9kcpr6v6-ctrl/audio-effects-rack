@@ -20,7 +20,7 @@ Do combinations first, because settings per sample depends on how they work.
 Now specified, with routing per sample, in `docs/sample-player/spec.md`.
 
 ## Presets in a database
-Specified on 2026-12-23 in `docs/presets/`, with kept settings between pages. Awaiting approval. Order: `docs/roadmap.md`.
+Specified on 2026-12-23 in `docs/presets/`, with kept settings between pages. In progress. Order: `docs/roadmap.md`.
 
 ## Three more effects
 Designed on 2026-12-23: QUARTZ LINE (digital delay), SLIDE RULE (graphic EQ) and BIT DUST (digitizer). Notes in `docs/new-effects/notes.md`; order in `docs/roadmap.md`.

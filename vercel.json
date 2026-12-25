@@ -1,9 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm ci",
   "buildCommand": "mkdir -p dist && cp index.html tube-drive.html spring-reverb.html graphic-eq.html digital-delay.html bit-dust.html preview.png dist/",
   "outputDirectory": "dist",
+  "functions": {
+    "api/graphql.js": { "includeFiles": "index.html", "maxDuration": 15 }
+  },
   "headers": [
     {
       "source": "/(.*)",

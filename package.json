@@ -1,0 +1,16 @@
+{
+  "name": "audio-effects-rack",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "setup-database": "node scripts/setup-database.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "graphql": "^17.1.0",
+    "graphql-yoga": "^6.2.1",
+    "neo4j-driver": "^6.3.2"
+  }
+}

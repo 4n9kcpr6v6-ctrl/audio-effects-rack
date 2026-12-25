@@ -1,8 +1,9 @@
-// Kept settings: snapshot and restore, run against every page's own core script.
+// Kept settings and preset checks: snapshot, restore and checkPreset, from the pages' core script.
 // Run with: node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { presetInput } from './preset-input.mjs';
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 const loadCore = (html) =>
@@ -64,3 +65,77 @@ for (const page of ['index.html', 'tube-drive.html', 'spring-reverb.html']) {
     assert.ok(Math.abs(steps - Math.round(steps)) < 1e-9, `${store.get(id)}`);
   });
 }
+
+const Core = loadCore(read('index.html'));
+const refuses = (input, message, options) => assert.throws(() => Core.checkPreset(input, options),
+  (error) => error instanceof Core.PresetError && message.test(error.message), String(message));
+
+test('a checked preset holds every effect, with its values converted and in order', () => {
+  const preset = Core.checkPreset(presetInput(Core, {
+    name: '  Dub   kitchen ', tags: ['slow', 'dub', 'slow'],
+    settings: { echo: { time: 500, mode: 'wide', power: false }, eq: { range: 6, b1k6: -3.5 }, bits: { rate: 4410 } },
+  }));
+  assert.equal(preset.name, 'Dub kitchen');
+  assert.deepEqual(preset.tags, ['dub', 'slow']);
+  assert.deepEqual(Object.keys(preset.effects).sort(), Object.keys(Core.EFFECT_PARAMS).sort());
+  assert.equal(preset.effects.echo.time, 500);
+  assert.equal(preset.effects.echo.mode, 'wide');
+  assert.equal(preset.effects.echo.power, false);
+  assert.equal(preset.effects.eq.range, 6);
+  assert.equal(preset.effects.eq.b1k6, -3.5);
+  assert.equal(preset.effects.bits.rate, 4410);
+  assert.deepEqual(preset.samples.map(({ sample }) => sample), ['kick-snare', 'pad']);
+});
+
+test('a checked preset survives restore unchanged, on every effect', () => {
+  const { effects } = Core.checkPreset(presetInput(Core));
+  for (const [id, params] of Object.entries(Core.EFFECT_PARAMS)) {
+    const store = Core.createStore(params);
+    Core.restore(params, store, JSON.stringify(effects[id]));
+    assert.deepEqual(Core.snapshot(params, store), effects[id]);
+  }
+});
+
+test('an effect is in use when it is on and a sample is routed to it', () => {
+  assert.deepEqual(Core.effectsInUse(Core.checkPreset(presetInput(Core))).sort(), ['drive', 'echo', 'spring']);
+  const off = Core.checkPreset(presetInput(Core, { settings: { echo: { power: false } } }));
+  assert.deepEqual(Core.effectsInUse(off).sort(), ['drive', 'spring']);
+  assert.deepEqual(Core.effectsInUse(Core.checkPreset(presetInput(Core, { samples: [] }))), []);
+});
+
+test('presets with anything wrong are refused, with the reason', () => {
+  const settings = (over) => presetInput(Core, { settings: over });
+  refuses(presetInput(Core, { name: '   ' }), /a name/);
+  refuses(presetInput(Core, { name: 'x'.repeat(41) }), /40 characters/);
+  refuses(presetInput(Core, { tags: ['Dub'] }), /lowercase/);
+  refuses(presetInput(Core, { tags: [''] }), /lowercase/);
+  refuses(presetInput(Core, { tags: ['x'.repeat(21)] }), /20 characters/);
+  refuses(presetInput(Core, { tags: ['a', 'b', 'c', 'd', 'e', 'f'] }), /5 tags/);
+  for (const value of ['5000', '49', 'loud', '', 'NaN', 'Infinity', '1e2', ' 350']) {
+    refuses(settings({ echo: { time: value } }), /echo time is not valid/);
+  }
+  refuses(settings({ echo: { mode: 'sideways' } }), /echo mode/);
+  for (const value of ['yes', 'constructor', '1']) refuses(settings({ echo: { power: value } }), /echo power/);
+
+  const all = presetInput(Core).effects;
+  refuses(presetInput(Core, { effects: all.slice(1) }), /missing/);
+  refuses(presetInput(Core, { effects: [...all, all[0]] }), /twice/);
+  refuses(presetInput(Core, { effects: [...all, { effect: 'toString', settings: [] }] }), /Unknown effect/);
+  const [first, ...rest] = all;
+  refuses(presetInput(Core, { effects: [{ ...first, settings: first.settings.slice(1) }, ...rest] }), /missing/);
+  refuses(presetInput(Core, { effects: [{ ...first, settings: [...first.settings, { id: 'extra', value: '1' }] }, ...rest] }),
+    /Unknown setting/);
+
+  const play = (...ids) => ids.map((sample) => ({ sample, effects: [] }));
+  refuses(presetInput(Core, { samples: play('kick-snare', 'hats', 'shaker', 'claps', 'pad', 'e-piano') }), /5 samples/);
+  refuses(presetInput(Core, { samples: play('hats', 'hats') }), /twice/);
+  refuses(presetInput(Core, { samples: play('cowbell') }), /Unknown sample/);
+  refuses(presetInput(Core, { samples: [{ sample: 'hats', effects: ['fuzz'] }] }), /Unknown effect/);
+});
+
+test('an edit is checked for only the parts it holds', () => {
+  assert.deepEqual(Core.checkPreset({ name: ' New ' }, { edit: true }), { name: 'New' });
+  assert.deepEqual(Core.checkPreset({ tags: [], name: null }, { edit: true }), { tags: [] });
+  refuses({}, /nothing to change/, { edit: true });
+  refuses({ tags: ['NO'] }, /lowercase/, { edit: true });
+});

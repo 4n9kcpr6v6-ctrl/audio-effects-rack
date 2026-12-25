@@ -8,21 +8,21 @@ The work happens on a git branch, `presets`, so the live site stays as it is unt
 
 ```
 audio01/
-├── index.html, tube-drive.html, spring-reverb.html   kept settings and the drawer (shared code)
-├── api/
-│   ├── graphql.js            the endpoint (new)
-│   └── lib/                  effects.js, presets.js, limits.js (new)
+├── *.html (six pages)        kept settings, checkPreset and the drawer (shared code)
+├── api/graphql.js            the endpoint; Vercel publishes every file in api/
+├── server/                   endpoint.js, effects.js, presets.js, limits.js, database.js
 ├── scripts/
-│   ├── dev.mjs               runs the pages and the endpoint on the Mac, reading .env.local (new)
-│   └── setup-database.mjs    creates the constraints and the three effects (new)
-├── package.json              dependencies for api/ only (new)
-├── .env.example              the variable names, without values (new)
+│   ├── dev.mjs               runs the pages and the endpoint on the Mac, reading .env.local
+│   └── setup-database.mjs    creates the constraints and the six effects
+├── package.json              dependencies for the server only
+├── .env.example              the variable names, without values
 ├── .gitignore                adds .env.local and node_modules
-├── vercel.json               installs dependencies and includes the pages in the function
+├── vercel.json               installs dependencies and includes a page in the function
 └── tests/
-    ├── presets.test.mjs      snapshot, restore and checkPreset (new)
-    ├── limits.test.mjs       the limit rules (new)
-    └── api.test.mjs          the endpoint against the database; skipped without .env.local (new)
+    ├── presets.test.mjs      snapshot, restore and checkPreset
+    ├── limits.test.mjs       the limit rules
+    ├── endpoint.test.mjs     request protection, without a database
+    └── api.test.mjs          the endpoint against the database; skipped without .env.local
 ```
 
 ## What you do yourself
@@ -42,9 +42,10 @@ Never paste the password into the chat.
 - **Test:** each page keeps its own settings across switching and reloading; damaged and blocked storage; the shared-code test; every page's earlier checks.
 - **Your review:** set up each effect, switch between them and reload.
 
-### Phase 2: Database and endpoint
+### Phase 2: Database and endpoint (built; waiting for the Aura database)
+Built and tested on 2026-12-25 against a temporary Neo4j on the Mac. Left to do: create the Aura database, run `npm run setup-database` and the tests against it, and check the function on a Vercel preview.
 - **You:** create the database and the variables, as above.
-- **Build:** `api/`, `checkPreset`, the limits, `scripts/setup-database.mjs` and `scripts/dev.mjs`.
+- **Build:** `api/`, `server/`, `checkPreset`, the limits, `scripts/setup-database.mjs` and `scripts/dev.mjs`.
 - **Test:** every query and mutation; each limit, including two saves at the same moment; a second visitor cannot see or change the first one's presets; invalid input sent directly; oversized and too-deep requests. Test data uses visitor IDs marked as tests and is removed afterwards.
 - **Your review:** I show the graph in the Aura console and a few example requests. Nothing changes on the pages yet.
 
@@ -63,7 +64,7 @@ Never paste the password into the chat.
 | Risk | Response |
 |---|---|
 | Aura's free database pauses after a few days without use | The drawer shows "unavailable" and the pages keep working; check the current rules when creating it, and resume it from the Aura console |
-| Free AuraDB allows only one database, so tests share it with real presets | Test data uses marked visitor IDs, removed after each run; test saves don't count toward the site limit |
+| Free AuraDB allows only one database, so tests share it with real presets | Test data uses marked visitor IDs and its own site day, both removed after each run, so test saves don't count toward the site limit |
 | Vercel does not build `api/` alongside the copied pages | Check with the first preview in Phase 2; adjust `vercel.json` if needed |
 | Someone fills the database with fake visitor IDs | The site-wide daily limit, and a way to delete presets in bulk if needed |
 | Loading a preset jumps the sound | Changes go through the store and the usual smoothing; checked with live sound |

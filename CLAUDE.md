@@ -7,7 +7,7 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 | Amber Echo, tape delay | `index.html` | `docs/tape-delay/` | Complete |
 | Hot Bottle, tube drive | `tube-drive.html` | `docs/tube-drive/` | Complete |
 | Long Coil, spring reverb | `spring-reverb.html` | `docs/spring-reverb/` | Complete |
-| Kept settings and presets (Neo4j, GraphQL) | all pages and `api/` | `docs/presets/` | Kept settings complete; presets come at step 7 of the roadmap |
+| Kept settings and presets (Neo4j, GraphQL) | all pages, `api/` and `server/` | `docs/presets/` | Phase 1 complete; phase 2 (endpoint) built, waiting for the Aura database (step 7) |
 | 24-sample player, effects together, routing | all pages | `docs/sample-player/` | Phases 1-4 and 6 complete; phase 5 waits for the provided samples |
 | SLIDE RULE, graphic EQ | `graphic-eq.html` | `docs/graphic-eq/` | Complete (step 4) |
 | QUARTZ LINE, digital delay | `digital-delay.html` | `docs/digital-delay/` | Complete (step 5) |
@@ -22,7 +22,8 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 
 ## Commands
 - Run: `open index.html` (no dev server, no build step)
-- Test: `node --test tests/*.test.mjs`
+- Test: `node --test tests/*.test.mjs` (the database tests are skipped without `.env.local`)
+- Presets on this Mac: `npm install`, then `npm run dev` for the pages with `/api/graphql`. `npm run setup-database` prepares a new database.
 - Hosting: Vercel publishes `main` on every push. `vercel.json` copies only the effect pages and `preview.png` (the link preview image), so notes and docs stay private. Add each new page to its `buildCommand`.
 
 ## Workflow
@@ -35,11 +36,11 @@ Browser-based audio effects styled as vintage 1U rack units with amber VU meters
 ## Constraints
 - One HTML file per effect, with inline CSS, JavaScript and SVG. Shared code is copied into each page and must stay identical, so make a shared fix in every page. No dependencies, external fonts or image files. It must work when opened from disk.
 - The pages make no network requests, except to the site's own `/api/graphql` for presets. Everything but presets works without it.
-- Only `api/` may have dependencies. Database credentials live only in Vercel's environment variables and the git-ignored `.env.local`; never in pages, commits or chat.
+- Only the server code (`api/` and `server/`) may have dependencies. Database credentials live only in Vercel's environment variables and the git-ignored `.env.local`; never in pages, commits or chat.
 - Chrome is the focus for now: build and test there. Safari and Firefox come later, so use only standard features that both support, and keep fixes already made for them.
 - All sound is generated in code and played with Web Audio; no audio files.
 - Out of scope: plugin formats, tempo sync, MIDI, accounts and sign-in, phone layout.
-- Each page keeps its effect's settings in `localStorage` (`rack:settings:<effect>`), through `createSettingsMemory`. Presets (Neo4j through `/api/graphql`) are specified in `docs/presets/` and not built yet.
+- Each page keeps its effect's settings in `localStorage` (`rack:settings:<effect>`), through `createSettingsMemory`. Presets (Neo4j through `/api/graphql`) are specified in `docs/presets/`; the endpoint is built, the drawer is not.
 
 ## Architecture
 - `<script id="core">` defines `Core`: `EFFECT_PARAMS` (every effect's settings) and `PARAMS` (this page's effect, the only part that differs between pages), scaling and formatting helpers, `createStore`, `createLevelMeter`, `needleAngle`, `limitSample`, the samples (`PLAYER_SAMPLES`, `renderSample`), `snapshot`, `restore`, and every effect's settings functions. It never touches the page; the tests extract it by `id` and run it in Node.

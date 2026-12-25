@@ -1112,6 +1112,99 @@ const Core = (() => {
     }
   }
 
+  // ---- Presets (presets spec sections 2 and 7) -----------------------------
+
+  const PRESET_LIMITS = { nameLength: 40, tags: 5, tagLength: 20 };
+
+  // Says what is wrong with a preset, in words the drawer can show.
+  class PresetError extends Error {}
+
+  // A setting's text, as sent to the server, to its value. Unlike `restore`, anything out of
+  // range is refused rather than corrected: the pages never send it.
+  function readSetting(param, text) {
+    if (param.type === 'knob') {
+      const value = /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : NaN;
+      return value >= param.min && value <= param.max ? quantize(param, value, true) : undefined;
+    }
+    if (param.type === 'choice') return param.options.find((o) => String(o.value) === text)?.value;
+    return text === 'true' ? true : text === 'false' ? false : undefined;
+  }
+
+  // Reads a list of entries into an object by their `field`, refusing unknown and repeated ones.
+  function readEntries(entries, field, known, what, read) {
+    const found = {};
+    for (const entry of entries) {
+      const key = entry[field];
+      if (!known.includes(key)) throw new PresetError(`Unknown ${what}.`);
+      if (Object.hasOwn(found, key)) throw new PresetError(`The ${what} ${key} is there twice.`);
+      found[key] = read(key, entry);
+    }
+    return found;
+  }
+
+  const PRESET_CHECKS = {
+    name(name) {
+      const tidied = name.trim().replace(/\s+/g, ' ');
+      if (!tidied) throw new PresetError('Give the preset a name.');
+      if ([...tidied].length > PRESET_LIMITS.nameLength) {
+        throw new PresetError(`Names have at most ${PRESET_LIMITS.nameLength} characters.`);
+      }
+      return tidied;
+    },
+    tags(tags) {
+      const all = [...new Set(tags)];
+      if (all.length > PRESET_LIMITS.tags) throw new PresetError(`A preset has at most ${PRESET_LIMITS.tags} tags.`);
+      for (const tag of all) {
+        if (!/^[a-z0-9-]+$/.test(tag)) throw new PresetError('Tags use lowercase letters, digits and hyphens.');
+        if (tag.length > PRESET_LIMITS.tagLength) {
+          throw new PresetError(`Tags have at most ${PRESET_LIMITS.tagLength} characters.`);
+        }
+      }
+      return all.sort();
+    },
+    // [{ effect, settings: [{ id, value }] }] to { echo: { time: 350, ... }, ... }: every effect, whole.
+    effects(list) {
+      const ids = Object.keys(EFFECT_PARAMS);
+      const found = readEntries(list, 'effect', ids, 'effect', (effectId, { settings }) => {
+        const params = EFFECT_PARAMS[effectId];
+        const values = readEntries(settings, 'id', Object.keys(params), 'setting', (id, { value }) => {
+          const read = readSetting(params[id], value);
+          if (read === undefined) throw new PresetError(`The setting ${effectId} ${id} is not valid.`);
+          return read;
+        });
+        for (const id of Object.keys(params)) {
+          if (!Object.hasOwn(values, id)) throw new PresetError(`The setting ${effectId} ${id} is missing.`);
+        }
+        return values;
+      });
+      for (const id of ids) if (!Object.hasOwn(found, id)) throw new PresetError(`The effect ${id} is missing.`);
+      return found;
+    },
+    // [{ sample, effects }], in the order of the keys.
+    samples(list) {
+      if (list.length > MAX_SAMPLES) throw new PresetError(`A preset has at most ${MAX_SAMPLES} samples.`);
+      const effectIds = Object.keys(EFFECT_PARAMS);
+      const found = readEntries(list, 'sample', PLAYER_SAMPLES.map(({ id }) => id), 'sample', (sample, { effects }) => {
+        if (effects.some((id) => !effectIds.includes(id))) throw new PresetError('Unknown effect.');
+        return effectIds.filter((id) => effects.includes(id));
+      });
+      return PLAYER_SAMPLES.filter(({ id }) => Object.hasOwn(found, id))
+        .map(({ id }) => ({ sample: id, effects: found[id] }));
+    },
+  };
+
+  // Checks a preset as the pages send it, and returns it tidied; throws a PresetError if
+  // anything is wrong. An edit holds only some of the parts, so only those are checked.
+  function checkPreset(input, { edit = false } = {}) {
+    const parts = Object.keys(PRESET_CHECKS).filter((part) => !edit || (input[part] ?? null) !== null);
+    if (parts.length === 0) throw new PresetError('There is nothing to change.');
+    return Object.fromEntries(parts.map((part) => [part, PRESET_CHECKS[part](input[part])]));
+  }
+
+  // The effects a checked preset is heard through: on, with a sample routed to them.
+  const effectsInUse = ({ effects, samples }) => Object.keys(effects).filter((id) =>
+    effects[id].power && samples.some((sample) => sample.effects.includes(id)));
+
   // ---- Store --------------------------------------------------------------
 
   // Returns the value to store, or undefined if it is not valid for the parameter.
@@ -2094,6 +2187,7 @@ const Core = (() => {
 
   return {
     PARAMS: EFFECT_PARAMS.echo, EFFECT_PARAMS, PLAYER_PARAMS, snapshot, restore,
+    PRESET_LIMITS, PresetError, checkPreset, effectsInUse,
     CLIP_SECONDS, PLAYER_SAMPLES, MAX_SAMPLES, samplesDown, mixGain, renderSample, clipLoudness,
     routeId, routeParams, planRoutes,
     bitDustSettings, createDigitizer, NOTE_LENGTHS, FEELS, delaySeconds, formatNote, speakNote, parseNote,
