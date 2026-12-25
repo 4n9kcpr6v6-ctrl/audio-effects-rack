@@ -9,7 +9,7 @@ const scriptIn = (html, id) => new RegExp(`<script id="${id}">([\\s\\S]*?)</scri
 const loadCore = (html) => new Function(`${scriptIn(html, 'core')}; return Core;`)();
 
 const first = read('index.html');
-const others = ['tube-drive.html', 'spring-reverb.html', 'graphic-eq.html', 'digital-delay.html'];
+const others = ['tube-drive.html', 'spring-reverb.html', 'graphic-eq.html', 'digital-delay.html', 'bit-dust.html'];
 
 // Splits code at its "---- Name ----" headings. Notes in parentheses are not part of a name.
 function sections(code) {
@@ -58,7 +58,7 @@ for (const name of others) {
 test('every page names itself in the effect selector', () => {
   const entries = [...first.matchAll(/\{ id: '(\w+)', label: .*?page: '([\w.-]+)'/g)];
   assert.deepEqual(entries.map(([, , page]) => page).sort(), ['index.html', ...others].sort());
-  // The effect still to come (BIT DUST) has no page yet.
-  assert.equal([...first.matchAll(/\{ id: '\w+', label: .*?page: null/g)].length, 1);
+  // Every position on the selector is built: none is still to come.
+  assert.equal([...first.matchAll(/\{ id: '\w+', label: .*?page: null/g)].length, 0);
   for (const [, id, page] of entries) assert.match(read(page), new RegExp(`data-effect="${id}"`));
 });

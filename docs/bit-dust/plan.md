@@ -17,7 +17,7 @@ audio01/
 
 ## Phases
 
-### Phase 1: Panel and controls
+### Phase 1: Panel and controls (built, in review)
 - **Build:** `bit-dust.html` from the shared parts, with `EFFECT_PARAMS.bits`, RATE's relative steps and kHz readout in the shared helpers, the zones and lettering, and all seven knobs. The selector's BITS position becomes a link on every page. The sound still passes through clean.
 - **Test:** parameter tests (ranges, RATE's steps, readouts and typing), the shared-code test over six pages, every input on every knob, screenshots at 700, 1000 and 2000 px, and accessibility.
 - **Your review:** the name, the layout and how RATE feels to turn.
